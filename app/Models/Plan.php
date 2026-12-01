@@ -19,6 +19,9 @@ class Plan extends Model
         'priority_support' => 'Priority support',
     ];
 
+    /** A max_* value of 0 means "unlimited". */
+    public const UNLIMITED = 0;
+
     protected $fillable = [
         'name', 'slug', 'description', 'price', 'billing_cycle', 'duration_days',
         'max_users', 'max_companies', 'max_sites', 'features', 'is_active',
@@ -36,6 +39,12 @@ class Plan extends Model
     public function tenants(): HasMany
     {
         return $this->hasMany(Tenant::class);
+    }
+
+    /** Human label for a limit value: the number, or "Unlimited". */
+    public static function limitText(int $value): string
+    {
+        return $value === self::UNLIMITED ? 'Unlimited' : number_format($value);
     }
 
     public function hasFeature(string $feature): bool

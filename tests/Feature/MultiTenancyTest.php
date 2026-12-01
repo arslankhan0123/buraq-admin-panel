@@ -41,7 +41,7 @@ class MultiTenancyTest extends TestCase
         parent::tearDown();
     }
 
-    protected function createTenant(string $slug = 'acme', string $plan = 'business', array $extra = []): Tenant
+    protected function createTenant(string $slug = 'acme', string $plan = 'unlimited', array $extra = []): Tenant
     {
         $this->actingAs($this->admin, 'web')->post(route('admin.tenants.store'), array_merge([
             'name' => ucfirst($slug).' Ltd',
@@ -147,7 +147,11 @@ class MultiTenancyTest extends TestCase
 
     public function test_plan_limits_are_enforced(): void
     {
-        $this->createTenant('tiny', 'starter'); // starter: 1 company
+        Plan::create([
+            'name' => 'Tiny', 'slug' => 'tiny', 'price' => 1, 'billing_cycle' => 'monthly', 'duration_days' => 30,
+            'max_users' => 1, 'max_companies' => 1, 'max_sites' => 1, 'features' => ['staff_login'], 'is_active' => true,
+        ]);
+        $this->createTenant('tiny', 'tiny'); // 1 company allowed
         $this->post(route('login.attempt'), ['email' => 'owner@tiny.test', 'password' => 'secret-pass-1']);
 
         $this->post(route('tenant.companies.store'), ['name' => 'One', 'status' => 'active'])->assertSessionHasNoErrors();
@@ -189,6 +193,22 @@ class MultiTenancyTest extends TestCase
         $tenant->update(['status' => 'suspended', 'subscription_ends_at' => now()->addMonth()]);
         $this->post(route('login.attempt'), ['email' => 'owner@acme.test', 'password' => 'secret-pass-1'])
             ->assertSessionHasErrors('email');
+    }
+
+    public function test_unlimited_plan_has_no_limits(): void
+    {
+        $tenant = $this->createTenant();
+
+        $this->assertSame(PHP_INT_MAX, $tenant->limit('users'));
+        $this->assertSame('∞', $tenant->limitText('companies'));
+
+        $this->post(route('login.attempt'), ['email' => 'owner@acme.test', 'password' => 'secret-pass-1']);
+        foreach (range(1, 8) as $i) {
+            $this->post(route('tenant.companies.store'), ['name' => "Company {$i}", 'status' => 'active'])
+                ->assertSessionHasNoErrors()->assertSessionMissing('error');
+        }
+        $this->assertSame(8, Company::count());
+        $this->get(route('tenant.dashboard'))->assertOk()->assertSee('∞');
     }
 
     public function test_tenants_cannot_open_the_master_panel(): void

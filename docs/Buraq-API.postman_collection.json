@@ -1,0 +1,504 @@
+{
+  "info": {
+    "_postman_id": "5945a395-9832-48e6-9964-4fd1e1f28e08",
+    "name": "Buraq Admin Panel API",
+    "description": "Mobile API for Buraq tenant users.\n\n1. Run **Non-authenticated Endpoints > Auth > Login**. The token is saved automatically.\n2. Everything under **Authenticated Endpoints** then works (Bearer `{{token}}`).\n\nSet the `base_url` collection variable to your server (e.g. http://127.0.0.1:8000/api).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000/api",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Non-authenticated Endpoints",
+      "item": [
+        {
+          "name": "Auth",
+          "item": [
+            {
+              "name": "Login",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "login"
+                  ]
+                },
+                "description": "Sign in a tenant user. The email is looked up in the central directory to find the user's tenant, then the password is checked against that tenant's own database.\n\nOn success the token is saved automatically to the `token` collection variable.\n\nErrors: 401 invalid_credentials, 402 subscription_expired, 403 tenant_suspended / user_inactive / feature_unavailable, 422 validation, 429 too_many_attempts.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"sara@acme.com\",\n  \"password\": \"secret-password\",\n  \"device_name\": \"Postman\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Saves the token automatically so every authenticated request works right after login.",
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const json = pm.response.json();",
+                      "if (pm.response.code === 200 && json.data && json.data.token) {",
+                      "    pm.collectionVariables.set('token', json.data.token);",
+                      "    console.log('Token saved to collection variable {{token}}');",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Authenticated Endpoints",
+      "item": [
+        {
+          "name": "Auth",
+          "item": [
+            {
+              "name": "Logout",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/logout",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "logout"
+                  ]
+                },
+                "description": "Revokes the current token. Send `all_devices: true` to sign out every device of this user.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"all_devices\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Profile",
+          "item": [
+            {
+              "name": "Get Profile",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/profile",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "profile"
+                  ]
+                },
+                "description": "The signed-in user's profile and tenant."
+              },
+              "response": []
+            },
+            {
+              "name": "Update Profile",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/profile",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "profile"
+                  ]
+                },
+                "description": "Update any of `name`, `email`, `phone`. Email must be unique across the whole system because it is the login.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Sara Khan\",\n  \"phone\": \"+92 300 1234567\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Change Password",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/profile/password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "profile",
+                    "password"
+                  ]
+                },
+                "description": "Minimum 8 characters. Every other device is signed out; the current token stays valid.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"current_password\": \"secret-password\",\n  \"password\": \"new-password-123\",\n  \"password_confirmation\": \"new-password-123\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Companies",
+          "item": [
+            {
+              "name": "List Companies",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/companies",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "companies"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "acme",
+                      "disabled": true,
+                      "description": "Name, email or city"
+                    },
+                    {
+                      "key": "status",
+                      "value": "active",
+                      "disabled": true
+                    },
+                    {
+                      "key": "per_page",
+                      "value": "20",
+                      "disabled": true,
+                      "description": "1-100"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Paginated list of the tenant's companies, each with `sites_count`."
+              },
+              "response": []
+            },
+            {
+              "name": "Show Company",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/companies/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "companies",
+                    "1"
+                  ]
+                },
+                "description": "One company including its `sites`."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Sites",
+          "item": [
+            {
+              "name": "List Sites",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/sites",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "sites"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "plant",
+                      "disabled": true,
+                      "description": "Name, code or city"
+                    },
+                    {
+                      "key": "company_id",
+                      "value": "1",
+                      "disabled": true
+                    },
+                    {
+                      "key": "status",
+                      "value": "active",
+                      "disabled": true
+                    },
+                    {
+                      "key": "per_page",
+                      "value": "20",
+                      "disabled": true,
+                      "description": "1-100"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Paginated list of the tenant's sites, each with its company."
+              },
+              "response": []
+            },
+            {
+              "name": "Show Site",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/sites/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "sites",
+                    "1"
+                  ]
+                },
+                "description": "One site with its company."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Location",
+          "item": [
+            {
+              "name": "Send Location",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/location",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "location"
+                  ]
+                },
+                "description": "Send every 10-30 seconds while the user is on duty. Only `latitude` and `longitude` are required. `speed` is metres/second, `accuracy` is metres, `recorded_at` is the device time (defaults to now).\n\nThe tenant's owner, admins and managers see it on the Live locations page.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"latitude\": 31.5204,\n  \"longitude\": 74.3587,\n  \"accuracy\": 12.5,\n  \"speed\": 3.2,\n  \"heading\": 90,\n  \"battery\": 80\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Send Location (Batch)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/location/batch",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "location",
+                    "batch"
+                  ]
+                },
+                "description": "Upload points collected while the phone was offline (max 200 per request).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"locations\": [\n    {\n      \"latitude\": 31.53,\n      \"longitude\": 74.36,\n      \"recorded_at\": \"2026-12-02T03:10:00+05:00\"\n    },\n    {\n      \"latitude\": 31.54,\n      \"longitude\": 74.37,\n      \"recorded_at\": \"2026-12-02T03:12:00+05:00\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Latest Location",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/location/latest",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "location",
+                    "latest"
+                  ]
+                },
+                "description": "The signed-in user's last known position (`data` is null if none yet)."
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

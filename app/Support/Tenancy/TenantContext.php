@@ -24,6 +24,7 @@ class TenantContext
         'manage-users' => ['admin'],
         'manage-settings' => ['admin'],
         'manage-records' => ['admin', 'manager'],
+        'view-locations' => ['admin', 'manager'],
     ];
 
     public function isOwner(): bool

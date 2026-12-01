@@ -52,6 +52,12 @@ Route::prefix('app')->name('tenant.')->group(function () {
         });
         Route::get('companies/{company}', [Tenant\CompanyController::class, 'show'])->name('companies.show');
 
+        Route::middleware('tenant.can:view-locations')->prefix('locations')->name('locations.')->group(function () {
+            Route::get('/', [Tenant\LocationController::class, 'index'])->name('index');
+            Route::get('data', [Tenant\LocationController::class, 'data'])->name('data');
+            Route::get('{user}/trail', [Tenant\LocationController::class, 'trail'])->whereNumber('user')->name('trail');
+        });
+
         Route::get('settings/profile', [Tenant\SettingsController::class, 'profile'])->name('settings.profile');
         Route::put('settings/profile', [Tenant\SettingsController::class, 'updateProfile'])->name('settings.profile.update');
         Route::put('settings/password', [Tenant\SettingsController::class, 'updatePassword'])->name('settings.password');

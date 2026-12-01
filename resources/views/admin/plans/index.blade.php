@@ -20,9 +20,9 @@
             <div class="price mt-3">${{ number_format($plan->price, 2) }} <small>/ {{ $plan->billing_cycle === 'yearly' ? 'year' : 'month' }}</small></div>
             <div class="dim sm">{{ $plan->duration_days }} days per period · {{ $plan->tenants_count }} tenants</div>
             <ul class="feature-list">
-                <li><x-icon name="check" /> {{ $plan->max_users }} users</li>
-                <li><x-icon name="check" /> {{ $plan->max_companies }} companies</li>
-                <li><x-icon name="check" /> {{ $plan->max_sites }} sites</li>
+                <li><x-icon name="check" /> {{ \App\Models\Plan::limitText($plan->max_users) }} users</li>
+                <li><x-icon name="check" /> {{ \App\Models\Plan::limitText($plan->max_companies) }} companies</li>
+                <li><x-icon name="check" /> {{ \App\Models\Plan::limitText($plan->max_sites) }} sites</li>
                 @foreach (\App\Models\Plan::FEATURES as $key => $label)
                     <li class="{{ $plan->hasFeature($key) ? '' : 'off' }}"><x-icon name="check" /> {{ $label }}</li>
                 @endforeach

@@ -24,6 +24,7 @@
             $ctx->can('manage-users') ? ['route' => 'tenant.users.index', 'match' => 'tenant.users.*', 'icon' => 'users', 'label' => 'Users'] : null,
             ['route' => 'tenant.companies.index', 'match' => 'tenant.companies.*', 'icon' => 'company', 'label' => 'Companies'],
             ['route' => 'tenant.sites.index', 'match' => 'tenant.sites.*', 'icon' => 'site', 'label' => 'Sites'],
+            $ctx->can('view-locations') ? ['route' => 'tenant.locations.index', 'match' => 'tenant.locations.*', 'icon' => 'navigation', 'label' => 'Live locations'] : null,
             ['section' => 'Settings'],
             ['route' => 'tenant.settings.profile', 'match' => 'tenant.settings.profile*', 'icon' => 'user', 'label' => 'Profile & security'],
             $ctx->can('manage-settings') ? ['route' => 'tenant.settings.smtp', 'match' => 'tenant.settings.smtp*', 'icon' => 'mail', 'label' => 'Email (SMTP)'] : null,

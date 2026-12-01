@@ -66,9 +66,26 @@ class Tenant extends Authenticatable
         return (bool) $this->plan?->hasFeature($feature);
     }
 
+    /** Numeric limit used for enforcement. Unlimited plans (0) return PHP_INT_MAX. */
     public function limit(string $resource): int
     {
-        return (int) ($this->plan?->{'max_'.$resource} ?? 0);
+        if (! $this->plan) {
+            return 0;
+        }
+
+        $value = (int) $this->plan->{'max_'.$resource};
+
+        return $value === Plan::UNLIMITED ? PHP_INT_MAX : $value;
+    }
+
+    public function isUnlimited(string $resource): bool
+    {
+        return $this->plan && (int) $this->plan->{'max_'.$resource} === Plan::UNLIMITED;
+    }
+
+    public function limitText(string $resource): string
+    {
+        return $this->isUnlimited($resource) ? '∞' : number_format($this->limit($resource));
     }
 
     public function daysLeft(): ?int

@@ -25,9 +25,9 @@
             <div class="card">
                 <div class="card-head"><div><h3>Limits</h3><p>Maximum records per tenant</p></div></div>
                 <div class="card-body grid" style="gap:16px">
-                    <x-field name="max_users" type="number" min="0" label="Users" :value="$plan->max_users" required />
-                    <x-field name="max_companies" type="number" min="0" label="Companies" :value="$plan->max_companies" required />
-                    <x-field name="max_sites" type="number" min="0" label="Sites" :value="$plan->max_sites" required />
+                    <x-field name="max_users" type="number" min="0" label="Users (0 = unlimited)" :value="$plan->max_users" required />
+                    <x-field name="max_companies" type="number" min="0" label="Companies (0 = unlimited)" :value="$plan->max_companies" required />
+                    <x-field name="max_sites" type="number" min="0" label="Sites (0 = unlimited)" :value="$plan->max_sites" required />
                 </div>
             </div>
             <div class="card">

@@ -21,10 +21,10 @@
 
 <div class="grid grid-4">
     @foreach (['users' => 'users', 'companies' => 'company', 'sites' => 'site'] as $key => $icon)
-        @php $u = $usage[$key]; $pct = $u['limit'] ? min(100, $u['used'] / $u['limit'] * 100) : 100; @endphp
+        @php $u = $usage[$key]; $pct = $u['limit'] === PHP_INT_MAX ? 0 : ($u['limit'] ? min(100, $u['used'] / $u['limit'] * 100) : 100); @endphp
         <div class="card stat">
             <div class="stat-top"><span class="stat-label">{{ $u['label'] }}</span><span class="stat-icon {{ ['', 'cyan', 'pink'][$loop->index] }}"><x-icon :name="$icon" /></span></div>
-            <div class="stat-value">{{ $u['used'] }} <small class="dim" style="font-size:15px;font-weight:600">/ {{ $u['limit'] }}</small></div>
+            <div class="stat-value">{{ $u['used'] }} <small class="dim" style="font-size:15px;font-weight:600">/ {{ $u['limit'] === PHP_INT_MAX ? '∞' : $u['limit'] }}</small></div>
             <div class="progress mt-2 {{ $pct >= 100 ? 'full' : ($pct >= 80 ? 'warn' : '') }}"><span style="width: {{ $pct }}%"></span></div>
         </div>
     @endforeach

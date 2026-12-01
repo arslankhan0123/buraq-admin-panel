@@ -32,7 +32,7 @@
             <dl class="kv mt-3">
                 <dt>Started</dt><dd>{{ $tenant->subscription_starts_at?->format('d M Y') ?? '—' }}</dd>
                 <dt>Ends</dt><dd>{{ $tenant->subscription_ends_at?->format('d M Y') ?? 'No expiry' }}</dd>
-                <dt>Limits</dt><dd>{{ $tenant->limit('users') }} users · {{ $tenant->limit('companies') }} companies · {{ $tenant->limit('sites') }} sites</dd>
+                <dt>Limits</dt><dd>{{ $tenant->limitText('users') }} users · {{ $tenant->limitText('companies') }} companies · {{ $tenant->limitText('sites') }} sites</dd>
             </dl>
             @if ($tenant->plan)
             <ul class="feature-list">
@@ -48,7 +48,7 @@
         <div class="list">
             @foreach ($plans as $plan)
                 <div class="list-item">
-                    <div class="grow"><strong>{{ $plan->name }}</strong><small>{{ $plan->max_users }} users · {{ $plan->max_companies }} companies · {{ $plan->max_sites }} sites</small></div>
+                    <div class="grow"><strong>{{ $plan->name }}</strong><small>{{ \App\Models\Plan::limitText($plan->max_users) }} users · {{ \App\Models\Plan::limitText($plan->max_companies) }} companies · {{ \App\Models\Plan::limitText($plan->max_sites) }} sites</small></div>
                     <strong>${{ number_format($plan->price, 0) }}</strong>
                 </div>
             @endforeach
