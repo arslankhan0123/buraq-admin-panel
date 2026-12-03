@@ -2,15 +2,15 @@
 # Hello {{ $user->name }},
 
 @if ($isNew)
-An account has been created for you at **{{ $tenant->name }}**.
+An account has been created for you at **{{ $appName }}**.
 @else
-Your account at **{{ $tenant->name }}** has been updated.
+Your account at **{{ $appName }}** has been updated.
 @endif
 
 <x-mail::panel>
 **Login email:** {{ $user->email }}<br>
 **Password:** {{ $plainPassword ?: 'unchanged' }}<br>
-**Role:** {{ \App\Models\TenantScoped\TenantUser::ROLES[$user->role] ?? $user->role }}
+**Role:** {{ $user->roleLabel() }}
 </x-mail::panel>
 
 <x-mail::button :url="$loginUrl">
@@ -18,5 +18,5 @@ Sign in
 </x-mail::button>
 
 Thanks,<br>
-{{ $tenant->name }}
+{{ $appName }}
 </x-mail::message>

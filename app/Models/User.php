@@ -10,28 +10,112 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 /**
- * Platform (master) administrator, stored in the central database.
+ * Every person who can sign in: the admin seeded at install time and the
+ * users created from the panel. Roles: admin, manager, staff.
  */
-#[Fillable(['name', 'email', 'password', 'phone', 'role', 'last_login_at'])]
+#[Fillable(['name', 'email', 'phone', 'role', 'status', 'permissions', 'password', 'email_verified_at', 'last_login_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    public const ROLE_MASTER_ADMIN = 'master_admin';
+    public const ROLE_ADMIN = 'admin';
+
+    public const ROLES = [
+        'admin' => 'Admin',
+        'manager' => 'Manager',
+        'staff' => 'Staff',
+    ];
+
+    /**
+     * Every module and the actions that can be granted on it.
+     * A permission key is "<module>.<action>", e.g. "companies.edit".
+     *
+     * @var array<string, array{label: string, actions: array<string, string>}>
+     */
+    public const MODULES = [
+        'users' => ['label' => 'Users', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
+        'companies' => ['label' => 'Companies', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
+        'sites' => ['label' => 'Sites', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
+        'locations' => ['label' => 'Live locations', 'actions' => ['view' => 'View']],
+        'settings' => ['label' => 'Settings', 'actions' => ['smtp' => 'Email (SMTP)']],
+    ];
+
+    /** Starting permissions suggested when a role is picked (admins always have everything). */
+    public const ROLE_PRESETS = [
+        'manager' => ['companies.view', 'companies.create', 'companies.edit', 'companies.delete', 'sites.view', 'sites.create', 'sites.edit', 'sites.delete', 'locations.view'],
+        'staff' => ['companies.view', 'sites.view'],
+    ];
+
+    /** @return list<string> every valid permission key */
+    public static function allPermissions(): array
+    {
+        $keys = [];
+        foreach (self::MODULES as $module => $def) {
+            foreach (array_keys($def['actions']) as $action) {
+                $keys[] = "{$module}.{$action}";
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
+     * Keeps only valid keys and makes sure any granted action also grants "view"
+     * of its module (you cannot edit what you cannot open).
+     *
+     * @param  array<int, string>  $keys
+     * @return list<string>
+     */
+    public static function normalizePermissions(array $keys): array
+    {
+        $keys = array_values(array_intersect(self::allPermissions(), $keys));
+
+        foreach ($keys as $key) {
+            [$module] = explode('.', $key);
+            if (isset(self::MODULES[$module]['actions']['view']) && ! in_array("{$module}.view", $keys, true)) {
+                $keys[] = "{$module}.view";
+            }
+        }
+
+        return array_values(array_unique($keys));
+    }
 
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'permissions' => 'array',
             'password' => 'hashed',
         ];
     }
 
-    public function isMasterAdmin(): bool
+    public function isActive(): bool
     {
-        return $this->role === self::ROLE_MASTER_ADMIN;
+        return $this->status === 'active';
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === self::ROLE_ADMIN;
+    }
+
+    public function roleLabel(): string
+    {
+        return self::ROLES[$this->role] ?? ucfirst((string) $this->role);
+    }
+
+    /** Admins can do everything; everyone else only what was granted to them. */
+    public function hasPermission(string $key): bool
+    {
+        return $this->isAdmin() || in_array($key, $this->permissions ?? [], true);
+    }
+
+    /** Admins, and users who were granted at least one permission, may sign in to the panel. */
+    public function hasPanelAccess(): bool
+    {
+        return $this->isAdmin() || ! empty($this->permissions);
     }
 }

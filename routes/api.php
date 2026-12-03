@@ -7,8 +7,7 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 | Mobile API  (prefix: /api)
 |--------------------------------------------------------------------------
-| Bearer-token auth. Every token is bound to one tenant, so a request can
-| only ever reach the database of the tenant the user belongs to.
+| Bearer-token auth for the mobile app. A token belongs to one user.
 */
 
 Route::name('api.')->group(function () {

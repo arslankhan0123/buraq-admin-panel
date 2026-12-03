@@ -4,68 +4,72 @@
 <div class="card hero-banner glow-border">
     <div class="orb"></div>
     <div>
-        <h2>Good {{ now()->hour < 12 ? 'morning' : (now()->hour < 18 ? 'afternoon' : 'evening') }}, {{ strtok(auth()->user()->name, ' ') }} 👋</h2>
-        <p>Here is what is happening across your tenants today. Create a tenant and its database is provisioned automatically.</p>
+        <h2>Welcome, {{ strtok(auth()->user()->name, ' ') }} 👋</h2>
+        <p>Manage your companies, sites and team from one place.</p>
     </div>
-    <a href="{{ route('admin.tenants.create') }}" class="btn btn-primary"><x-icon name="plus" /> New tenant</a>
+    <div class="flex gap-2 wrap">
+        @can('companies.create')<a href="{{ route('admin.companies.create') }}" class="btn"><x-icon name="company" /> Add company</a>@endcan
+        @can('sites.create')<a href="{{ route('admin.sites.create') }}" class="btn btn-primary"><x-icon name="plus" /> Add site</a>@endcan
+    </div>
 </div>
 
 <div class="grid grid-4">
-    <div class="card stat">
-        <div class="stat-top"><span class="stat-label">Total tenants</span><span class="stat-icon"><x-icon name="tenants" /></span></div>
-        <div class="stat-value">{{ $stats['tenants'] }}</div>
-        <div class="stat-foot">All workspaces on the platform</div>
-    </div>
-    <div class="card stat">
-        <div class="stat-top"><span class="stat-label">Active subscriptions</span><span class="stat-icon green"><x-icon name="shield" /></span></div>
-        <div class="stat-value">{{ $stats['active'] }}</div>
-        <div class="stat-foot">{{ $stats['tenants'] - $stats['active'] }} inactive or expired</div>
-    </div>
-    <div class="card stat">
-        <div class="stat-top"><span class="stat-label">Expiring in 7 days</span><span class="stat-icon pink"><x-icon name="clock" /></span></div>
-        <div class="stat-value">{{ $stats['expiring'] }}</div>
-        <div class="stat-foot">Renew before they lose access</div>
-    </div>
-    <div class="card stat">
-        <div class="stat-top"><span class="stat-label">Monthly revenue</span><span class="stat-icon cyan"><x-icon name="wallet" /></span></div>
-        <div class="stat-value">${{ number_format($stats['mrr'], 0) }}</div>
-        <div class="stat-foot">From active subscriptions</div>
-    </div>
+    @foreach ([['users', 'Users', 'users', ''], ['companies', 'Companies', 'company', 'cyan'], ['sites', 'Sites', 'site', 'pink'], ['online', 'Online now', 'navigation', 'green']] as [$key, $label, $icon, $tone])
+        <div class="card stat">
+            <div class="stat-top"><span class="stat-label">{{ $label }}</span><span class="stat-icon {{ $tone }}"><x-icon :name="$icon" /></span></div>
+            <div class="stat-value">{{ $stats[$key] }}</div>
+        </div>
+    @endforeach
 </div>
 
 <div class="grid grid-main mt-3">
     <div class="card">
-        <div class="card-head"><div><h3>Tenant growth</h3><p>New tenants in the last 6 months</p></div><x-icon name="trend" style="width:20px;color:var(--accent)" /></div>
+        <div class="card-head"><div><h3>Sites per company</h3><p>Your largest companies</p></div><x-icon name="trend" style="width:20px;color:var(--accent)" /></div>
         <div class="card-body">
-            @php $max = max(1, $growth->max('count')); @endphp
-            <div class="bars">
-                @foreach ($growth as $g)
-                    <div class="bar">
-                        <div class="bar-fill" style="height: {{ max(4, $g['count'] / $max * 100) }}%"><em>{{ $g['count'] }}</em></div>
-                        <small>{{ $g['label'] }}</small>
-                    </div>
-                @endforeach
-            </div>
+            @if ($sitesByCompany->isEmpty())
+                <div class="empty" style="padding:30px"><x-icon name="company" /><h4>No companies yet</h4><p>Add a company to see insights here.</p></div>
+            @else
+                @php $max = max(1, $sitesByCompany->max('sites_count')); @endphp
+                <div class="bars">
+                    @foreach ($sitesByCompany as $c)
+                        <div class="bar">
+                            <div class="bar-fill" style="height: {{ max(4, $c->sites_count / $max * 100) }}%"><em>{{ $c->sites_count }}</em></div>
+                            <small title="{{ $c->name }}">{{ \Illuminate\Support\Str::limit($c->name, 10) }}</small>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
         </div>
     </div>
     <div class="card">
-        <div class="card-head"><div><h3>Plans</h3><p>Tenants per plan</p></div><a href="{{ route('admin.plans.index') }}" class="btn btn-sm">Manage</a></div>
-        <div class="card-body grid" style="gap:18px">
-            @php $total = max(1, $plans->sum('tenants_count')); @endphp
-            @forelse ($plans as $plan)
-                <div>
-                    <div class="usage-row"><strong>{{ $plan->name }}</strong><span>{{ $plan->tenants_count }} tenants</span></div>
-                    <div class="progress"><span style="width: {{ $plan->tenants_count / $total * 100 }}%"></span></div>
+        <div class="card-head"><div><h3>Team</h3><p>Recently added users</p></div>
+            @can('users.view')<a href="{{ route('admin.users.index') }}" class="btn btn-sm">Manage</a>@endcan</div>
+        <div class="list">
+            @forelse ($recentUsers as $u)
+                <div class="list-item">
+                    <span class="avatar avatar-sm">{{ mb_strtoupper(mb_substr($u->name, 0, 1)) }}</span>
+                    <div class="grow"><strong>{{ $u->name }}</strong><small>{{ $u->email }}</small></div>
+                    <span class="badge badge-violet no-dot">{{ $u->roleLabel() }}</span>
                 </div>
             @empty
-                <p class="muted">No plans yet.</p>
+                <div class="empty" style="padding:30px"><p>No users yet.</p></div>
             @endforelse
         </div>
     </div>
 </div>
 
 <div class="card mt-3">
-    <div class="card-head"><div><h3>Recent tenants</h3><p>Latest workspaces created</p></div><a href="{{ route('admin.tenants.index') }}" class="btn btn-sm">View all</a></div>
-    @include('admin.tenants._table', ['tenants' => $recent, 'compact' => true])
+    <div class="card-head"><div><h3>Recent sites</h3><p>Latest sites across all companies</p></div><a href="{{ route('admin.sites.index') }}" class="btn btn-sm">View all</a></div>
+    <div class="list">
+        @forelse ($recentSites as $s)
+            <div class="list-item">
+                <span class="stat-icon" style="width:34px;height:34px"><x-icon name="site" style="width:16px;height:16px" /></span>
+                <div class="grow"><strong>{{ $s->name }}</strong><small>{{ $s->company?->name }} · {{ $s->city ?: 'No city' }}</small></div>
+                <span class="badge {{ $s->status === 'active' ? 'badge-success' : 'badge-muted' }}">{{ ucfirst($s->status) }}</span>
+            </div>
+        @empty
+            <div class="empty" style="padding:30px"><p>No sites yet.</p></div>
+        @endforelse
+    </div>
 </div>
 @endsection

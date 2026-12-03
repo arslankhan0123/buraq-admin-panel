@@ -6,9 +6,8 @@ All requests and responses are JSON. Send `Accept: application/json` on every re
 
 ## How it works
 
-- Tenant users live in **their own tenant's database** (`users` table).
-- `POST /api/login` finds which tenant the email belongs to, checks the password against that tenant's database, and returns a **Bearer token**.
-- The token is bound to that one tenant. Every later request is automatically connected to that tenant's database only, so a user can never see another tenant's data.
+- API users are the same people as the panel users (the `users` table). Any active user can use the API, even one with no admin-panel permissions.
+- `POST /api/login` checks the email and password and returns a **Bearer token**.
 - Send the token on every request: `Authorization: Bearer <token>`.
 - Tokens last 90 days, and are revoked on logout or when the user changes their password on another device.
 
@@ -17,9 +16,8 @@ All requests and responses are JSON. Send `Accept: application/json` on every re
 | Status | Meaning | `code` |
 |---|---|---|
 | 401 | Missing / invalid / expired token, or wrong credentials | `unauthenticated`, `invalid_credentials` |
-| 402 | The tenant's subscription has expired | `subscription_expired` |
-| 403 | Workspace suspended, user inactive, or the plan has no user logins | `tenant_suspended`, `user_inactive`, `feature_unavailable` |
-| 404 | Record not found (in this tenant) | |
+| 403 | User account is inactive | `user_inactive` |
+| 404 | Record not found | |
 | 422 | Validation error: `{ "message": "...", "errors": { "field": ["..."] } }` | |
 | 429 | Too many login attempts | `too_many_attempts` |
 
@@ -31,7 +29,7 @@ Error shape: `{ "message": "Human readable text", "code": "machine_code" }`
 
 ### POST `/login`
 ```json
-{ "email": "sara@acme.com", "password": "secret", "device_name": "Pixel 8" }
+{ "email": "sara@example.com", "password": "secret", "device_name": "Pixel 8" }
 ```
 `device_name` is optional.
 
@@ -43,8 +41,7 @@ Response `200`:
     "token": "12|Xk3...",
     "token_type": "Bearer",
     "expires_at": "2027-03-02T03:00:00+00:00",
-    "user": { "id": 3, "name": "Sara", "email": "sara@acme.com", "phone": null, "role": "staff", "role_label": "Staff", "status": "active",
-              "tenant": { "id": 1, "name": "Acme Ltd", "slug": "acme" } }
+    "user": { "id": 3, "name": "Sara", "email": "sara@example.com", "phone": null, "role": "staff", "role_label": "Staff", "status": "active" }
   }
 }
 ```
@@ -107,7 +104,7 @@ Returns `{ "data": { ...site } }`.
 
 ## Live location
 
-The tenant's admins, managers and owner see these on the **Live locations** page of the web panel (refreshes every 10 seconds).
+Admins and users with the *Live locations* permission see these on the **Live locations** page of the web panel (it refreshes every 5 seconds).
 A user shows as **online** if their last ping is less than 5 minutes old.
 
 ### POST `/location`
@@ -142,7 +139,7 @@ The signed-in user's last known position (`data` is `null` if none yet).
 
 ```bash
 TOKEN=$(curl -s -X POST http://127.0.0.1:8000/api/login -H "Accept: application/json" \
-  -d email=sara@acme.com -d password=secret | php -r 'echo json_decode(stream_get_contents(STDIN))->data->token;')
+  -d email=sara@example.com -d password=secret | php -r 'echo json_decode(stream_get_contents(STDIN))->data->token;')
 
 curl -H "Accept: application/json" -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8000/api/sites
 curl -X POST -H "Accept: application/json" -H "Authorization: Bearer $TOKEN" \
@@ -151,9 +148,12 @@ curl -X POST -H "Accept: application/json" -H "Authorization: Bearer $TOKEN" \
 
 ## Setup after pulling these changes
 
+The app now uses a single database. On a development machine, rebuild it (this recreates every table and the admin user):
+
 ```bash
-php artisan migrate           # central: api_tokens table + single Unlimited plan
-php artisan tenants:migrate   # every tenant database: user_locations table
+php artisan migrate:fresh --seed
 ```
+
+Admin login stays `admin@buraq.test` / `Admin@12345` (or whatever `MASTER_ADMIN_*` is set to in `.env`).
 
 Location history older than 30 days is deleted daily by `php artisan locations:prune` (needs the Laravel scheduler running, or run it from cron). Use `--days=N` to change the retention.

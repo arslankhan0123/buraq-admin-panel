@@ -1,4 +1,4 @@
-{{-- Shared profile + password cards. Expects: $profileAction, $passwordAction, $name, $email, $phone, $roleLabel, $organization (optional) --}}
+{{-- Shared profile + password cards. Expects: $profileAction, $passwordAction, $name, $email, $phone, $roleLabel --}}
 <div class="grid grid-2">
     <div class="card">
         <div class="card-head"><div><h3>Profile</h3><p>Your personal details</p></div></div>
@@ -8,9 +8,6 @@
                 <span class="avatar avatar-lg">{{ collect(explode(' ', $name))->filter()->take(2)->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->implode('') }}</span>
                 <div><strong>{{ $name }}</strong><div class="muted sm">{{ $roleLabel }}</div></div>
             </div>
-            @isset($organization)
-                <x-field name="organization" label="Organisation name" :value="$organization" required />
-            @endisset
             <x-field name="name" label="Full name" :value="$name" required />
             <x-field name="email" type="email" label="Email (login)" :value="$email" required />
             <x-field name="phone" label="Phone" :value="$phone" />

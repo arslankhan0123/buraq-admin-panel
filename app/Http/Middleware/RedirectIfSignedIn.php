@@ -11,12 +11,8 @@ class RedirectIfSignedIn
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (Auth::guard('web')->check()) {
+        if (Auth::check()) {
             return redirect()->route('admin.dashboard');
-        }
-
-        if (Auth::guard('tenant')->check() || $request->session()->has('staff_tenant_id')) {
-            return redirect()->route('tenant.dashboard');
         }
 
         return $next($request);

@@ -11,15 +11,13 @@ class SmtpTestMail extends Mailable
 {
     use Queueable;
 
-    public function __construct(public string $tenantName) {}
-
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'SMTP test from '.$this->tenantName);
+        return new Envelope(subject: 'SMTP test from '.config('app.name'));
     }
 
     public function content(): Content
     {
-        return new Content(markdown: 'mail.smtp-test');
+        return new Content(markdown: 'mail.smtp-test', with: ['appName' => config('app.name')]);
     }
 }

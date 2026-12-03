@@ -5,7 +5,7 @@ namespace App\Http\Resources\Api;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin \App\Models\TenantScoped\UserLocation */
+/** @mixin \App\Models\UserLocation */
 class LocationResource extends JsonResource
 {
     public function toArray(Request $request): array

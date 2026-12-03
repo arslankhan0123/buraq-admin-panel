@@ -4,13 +4,13 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\LocationResource;
-use App\Models\TenantScoped\UserLocation;
+use App\Models\UserLocation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Live location updates sent by the mobile app. The tenant panel reads
+ * Live location updates sent by the mobile app. The admin panel reads
  * these to show each user's position on a map.
  */
 class LocationController extends Controller
@@ -57,7 +57,7 @@ class LocationController extends Controller
             'updated_at' => $now,
         ])->all();
 
-        DB::connection('tenant')->transaction(fn () => UserLocation::insert($rows));
+        DB::transaction(fn () => UserLocation::insert($rows));
 
         return response()->json(['message' => 'Locations saved.', 'data' => ['saved' => count($rows)]], 201);
     }

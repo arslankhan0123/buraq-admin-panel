@@ -2,11 +2,11 @@
 
 use App\Http\Controllers\Admin;
 use App\Http\Controllers\Auth\LoginController;
-use App\Http\Controllers\Tenant;
+use App\Http\Controllers\HomeController;
 use Illuminate\Support\Facades\Route;
 
 // Public landing page
-Route::get('/', App\Http\Controllers\HomeController::class)->name('home');
+Route::get('/', HomeController::class)->name('home');
 
 // Login / logout only. There is intentionally no register route.
 Route::middleware('signed.out')->group(function () {
@@ -15,57 +15,47 @@ Route::middleware('signed.out')->group(function () {
 });
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
-// Master admin panel
-Route::prefix('admin')->name('admin.')->middleware('master')->group(function () {
+/*
+| The panel. Admins can do everything; other users only what was granted to
+| them (Users → permissions tab). Each route below names the permission it needs.
+*/
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(function () {
     Route::get('/', [Admin\DashboardController::class, 'index'])->name('dashboard');
 
-    Route::resource('tenants', Admin\TenantController::class);
-    Route::post('tenants/{tenant}/renew', [Admin\TenantController::class, 'renew'])->name('tenants.renew');
-    Route::post('tenants/{tenant}/toggle-status', [Admin\TenantController::class, 'toggleStatus'])->name('tenants.toggle');
-    Route::post('tenants/{tenant}/resend', [Admin\TenantController::class, 'resendCredentials'])->name('tenants.resend');
+    // Users
+    Route::resource('users', Admin\UserController::class)->only('index')->middleware('can:users.view');
+    Route::resource('users', Admin\UserController::class)->only(['create', 'store'])->middleware('can:users.create');
+    Route::resource('users', Admin\UserController::class)->only(['edit', 'update'])->middleware('can:users.edit');
+    Route::resource('users', Admin\UserController::class)->only('destroy')->middleware('can:users.delete');
 
-    Route::resource('plans', Admin\PlanController::class)->except('show');
+    // Companies (create/edit/delete are registered before the {company} show route)
+    Route::resource('companies', Admin\CompanyController::class)->only('index')->middleware('can:companies.view');
+    Route::resource('companies', Admin\CompanyController::class)->only(['create', 'store'])->middleware('can:companies.create');
+    Route::resource('companies', Admin\CompanyController::class)->only(['edit', 'update'])->middleware('can:companies.edit');
+    Route::resource('companies', Admin\CompanyController::class)->only('destroy')->middleware('can:companies.delete');
+    Route::resource('companies', Admin\CompanyController::class)->only('show')->middleware('can:companies.view');
 
-    Route::get('profile', [Admin\ProfileController::class, 'edit'])->name('profile');
-    Route::put('profile', [Admin\ProfileController::class, 'update'])->name('profile.update');
-    Route::put('profile/password', [Admin\ProfileController::class, 'password'])->name('profile.password');
-});
+    // Sites
+    Route::resource('sites', Admin\SiteController::class)->only('index')->middleware('can:sites.view');
+    Route::resource('sites', Admin\SiteController::class)->only(['create', 'store'])->middleware('can:sites.create');
+    Route::resource('sites', Admin\SiteController::class)->only(['edit', 'update'])->middleware('can:sites.edit');
+    Route::resource('sites', Admin\SiteController::class)->only('destroy')->middleware('can:sites.delete');
 
-// Tenant panel (owner + tenant users)
-Route::prefix('app')->name('tenant.')->group(function () {
-    Route::get('subscription', [Tenant\SubscriptionController::class, 'show'])
-        ->middleware('tenancy:allow-expired')->name('subscription');
+    // Live locations
+    Route::middleware('can:locations.view')->prefix('locations')->name('locations.')->group(function () {
+        Route::get('/', [Admin\LocationController::class, 'index'])->name('index');
+        Route::get('data', [Admin\LocationController::class, 'data'])->name('data');
+        Route::get('{user}/trail', [Admin\LocationController::class, 'trail'])->whereNumber('user')->name('trail');
+    });
 
-    Route::middleware('tenancy')->group(function () {
-        Route::get('/', [Tenant\DashboardController::class, 'index'])->name('dashboard');
+    // Own profile and password: every panel user
+    Route::get('settings/profile', [Admin\SettingsController::class, 'profile'])->name('settings.profile');
+    Route::put('settings/profile', [Admin\SettingsController::class, 'updateProfile'])->name('settings.profile.update');
+    Route::put('settings/password', [Admin\SettingsController::class, 'updatePassword'])->name('settings.password');
 
-        Route::middleware('tenant.can:manage-users')->group(function () {
-            Route::resource('users', Tenant\UserController::class)->except('show');
-        });
-
-        Route::get('companies', [Tenant\CompanyController::class, 'index'])->name('companies.index');
-        Route::get('sites', [Tenant\SiteController::class, 'index'])->name('sites.index');
-
-        Route::middleware('tenant.can:manage-records')->group(function () {
-            Route::resource('companies', Tenant\CompanyController::class)->except(['index', 'show']);
-            Route::resource('sites', Tenant\SiteController::class)->except(['index', 'show']);
-        });
-        Route::get('companies/{company}', [Tenant\CompanyController::class, 'show'])->name('companies.show');
-
-        Route::middleware('tenant.can:view-locations')->prefix('locations')->name('locations.')->group(function () {
-            Route::get('/', [Tenant\LocationController::class, 'index'])->name('index');
-            Route::get('data', [Tenant\LocationController::class, 'data'])->name('data');
-            Route::get('{user}/trail', [Tenant\LocationController::class, 'trail'])->whereNumber('user')->name('trail');
-        });
-
-        Route::get('settings/profile', [Tenant\SettingsController::class, 'profile'])->name('settings.profile');
-        Route::put('settings/profile', [Tenant\SettingsController::class, 'updateProfile'])->name('settings.profile.update');
-        Route::put('settings/password', [Tenant\SettingsController::class, 'updatePassword'])->name('settings.password');
-
-        Route::middleware('tenant.can:manage-settings')->group(function () {
-            Route::get('settings/smtp', [Tenant\SettingsController::class, 'smtp'])->name('settings.smtp');
-            Route::put('settings/smtp', [Tenant\SettingsController::class, 'updateSmtp'])->name('settings.smtp.update');
-            Route::post('settings/smtp/test', [Tenant\SettingsController::class, 'testSmtp'])->name('settings.smtp.test');
-        });
+    Route::middleware('can:settings.smtp')->group(function () {
+        Route::get('settings/smtp', [Admin\SettingsController::class, 'smtp'])->name('settings.smtp');
+        Route::put('settings/smtp', [Admin\SettingsController::class, 'updateSmtp'])->name('settings.smtp.update');
+        Route::post('settings/smtp/test', [Admin\SettingsController::class, 'testSmtp'])->name('settings.smtp.test');
     });
 });

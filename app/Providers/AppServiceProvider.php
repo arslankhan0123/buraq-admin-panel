@@ -2,21 +2,25 @@
 
 namespace App\Providers;
 
-use App\Support\Tenancy\TenantContext;
-use App\Support\Tenancy\TenantDatabaseManager;
+use App\Models\User;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->singleton(TenantDatabaseManager::class);
-        $this->app->scoped(TenantContext::class);
+        //
     }
 
     public function boot(): void
     {
         Paginator::defaultView('partials.pagination');
+
+        // One Gate per permission key ("users.view", "companies.edit", ...). Admins pass all of them.
+        foreach (User::allPermissions() as $key) {
+            Gate::define($key, fn (User $user) => $user->hasPermission($key));
+        }
     }
 }

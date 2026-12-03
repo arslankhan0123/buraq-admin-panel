@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Models\TenantScoped\TenantUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
@@ -15,7 +14,7 @@ class ApiToken extends Model
 {
     public const TTL_DAYS = 90;
 
-    protected $fillable = ['tenant_id', 'tenant_user_id', 'name', 'token', 'last_used_at', 'expires_at'];
+    protected $fillable = ['user_id', 'name', 'token', 'last_used_at', 'expires_at'];
 
     protected $hidden = ['token'];
 
@@ -27,23 +26,22 @@ class ApiToken extends Model
         ];
     }
 
-    public function tenant(): BelongsTo
+    public function user(): BelongsTo
     {
-        return $this->belongsTo(Tenant::class);
+        return $this->belongsTo(User::class);
     }
 
     /**
-     * Creates a token for a tenant user and returns it with its plain text.
+     * Creates a token for a user and returns it with its plain text.
      *
      * @return array{0: self, 1: string}
      */
-    public static function issue(Tenant $tenant, TenantUser $user, string $name = 'mobile'): array
+    public static function issue(User $user, string $name = 'mobile'): array
     {
         $secret = Str::random(48);
 
         $token = static::create([
-            'tenant_id' => $tenant->id,
-            'tenant_user_id' => $user->id,
+            'user_id' => $user->id,
             'name' => Str::limit($name, 100, ''),
             'token' => hash('sha256', $secret),
             'expires_at' => now()->addDays(self::TTL_DAYS),
@@ -65,7 +63,7 @@ class ApiToken extends Model
             return null;
         }
 
-        $token = static::with('tenant.plan')->find((int) $id);
+        $token = static::with('user')->find((int) $id);
 
         return $token && hash_equals($token->getRawOriginal('token'), hash('sha256', $secret)) ? $token : null;
     }

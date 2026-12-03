@@ -1,30 +1,32 @@
-# Buraq — Multi-tenant Admin Panel (Laravel 13 · PHP 8.4)
+# Buraq — Admin Panel (Laravel 13 · PHP 8.4)
 
-A role-based, multi-tenant admin panel with a dark "AI" theme (violet → cyan gradients, glass cards, light/dark toggle).
-Every tenant gets **its own database**.
+A role-based admin panel with a dark "AI" theme (teal → cyan gradients, glass cards, light/dark toggle).
+One company, **one database**. Manage users, companies and sites, follow live locations on a map, and serve a mobile API.
 
-## Roles
+## Roles and permissions
 
-| Who | Where they log in | What they can do |
-|---|---|---|
-| **Master admin** (created by seeder) | `/login` → `/admin` | Create / edit / suspend / delete tenants, manage subscription plans, renew subscriptions, resend login details |
-| **Tenant owner** | `/login` → `/app` | Manage users, companies, sites, profile, password and SMTP settings (within plan limits) |
-| **Tenant users** (created by the tenant) | `/login` → `/app` | `admin`: everything · `manager`: companies & sites · `staff`: view only |
+| Role | Access |
+|---|---|
+| `admin` (created by the seeder) | Everything, always |
+| `manager` / `staff` | Only what an admin ticks in **Users → Add/Edit user → Permissions** |
 
-There is **no register route** — accounts are only created by the master admin (tenants) or by a tenant (its users).
-One login form serves everyone, so each email must be unique across the platform.
+Permissions are per module and action: Users, Companies, Sites (view / add / edit / delete), Live locations (view) and Settings (email SMTP). Granting any action also grants *view* of that module. Choosing a role pre-fills a sensible starting set.
+
+A manager/staff user with **no permissions cannot sign in to the admin panel** — they can still sign in to the mobile app (API). Permissions are checked on every request, so revoking one takes effect immediately. Only admins can create or edit admin accounts, and nobody can grant a permission they do not have themselves.
+
+There is **no register route** — an admin (or a user allowed to add users) creates every account; login details are emailed.
 
 ## Key features
 
-- **Database per tenant**: creating a tenant creates `buraq_tenant_<workspace-id>` and runs the tenant migrations (`database/migrations/tenant`). Deleting a tenant drops it.
-- **Subscriptions**: plans limit users / companies / sites and switch features on/off (custom SMTP, team roles, staff login, analytics, priority support). Expired or suspended tenants are locked out until renewed.
-- **Credential emails**: when a tenant is created or updated, its login email + password are emailed automatically. Tenant users also get their login by email — sent through the tenant's own SMTP when configured.
-- **Tenant settings**: profile, password, SMTP (password stored encrypted) with a "send test email" button.
-- Landing page with an **Admin Panel Login** button → login → the right dashboard.
+- **Users** with roles, per-module permissions and active / inactive status; the last active admin cannot be removed or demoted.
+- **Companies and sites**, no limits.
+- **Live locations** — users post their position from the mobile app, admins/managers see them on a map (`/admin/locations`).
+- **Mobile API** — token login, profile, companies, sites, location. See `docs/API.md` and `docs/Buraq-API.postman_collection.json`.
+- **Email** — login details are sent with the SMTP saved under *Settings → Email (SMTP)* (password stored encrypted), or with the mailer from `.env` when none is saved.
 
 ## Setup
 
-Requirements: PHP 8.4, Composer, MySQL 8 / MariaDB (or PostgreSQL). No Node build is needed — CSS/JS are plain files in `public/`.
+Requirements: PHP 8.4, Composer, MySQL 8 / MariaDB (or SQLite). No Node build is needed.
 
 ```bash
 composer install
@@ -32,56 +34,30 @@ cp .env.example .env
 php artisan key:generate
 ```
 
-Edit `.env`:
-
-```dotenv
-APP_NAME=Buraq
-APP_URL=http://localhost:8000
-
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=buraq_central      # central (master) database
-DB_USERNAME=root               # must be allowed to CREATE / DROP DATABASE
-DB_PASSWORD=
-
-MASTER_ADMIN_EMAIL=admin@buraq.test
-MASTER_ADMIN_PASSWORD=Admin@12345
-
-MAIL_MAILER=smtp               # platform mailer used for tenant credential emails
-MAIL_HOST=smtp.example.com
-MAIL_PORT=587
-MAIL_USERNAME=...
-MAIL_PASSWORD=...
-MAIL_FROM_ADDRESS=no-reply@yourdomain.com
-```
-
-Then:
+Edit the `DB_*` and `MAIL_*` values in `.env`, then:
 
 ```bash
-php artisan migrate --seed      # central tables + master admin + 3 demo plans
+php artisan migrate --seed
 php artisan serve
 ```
 
-Open http://localhost:8000 → **Admin Panel Login** → sign in with the master admin from `.env`
-(default `admin@buraq.test` / `Admin@12345` — change it under *My profile*).
+Open http://localhost:8000 → **Admin Panel Login**. The seeder creates the admin from `.env`
+(default `admin@buraq.test` / `Admin@12345`; change it under *Settings → Profile & security*).
 
-> For a quick local try without MySQL you can keep `DB_CONNECTION=sqlite`; tenant databases are then
-> created as files in `database/tenants/`.
+Upgrading an old multi-tenant development database? Rebuild it: `php artisan migrate:fresh --seed`.
 
 ## Useful commands
 
 ```bash
-php artisan db:seed --class=MasterAdminSeeder   # (re)create the master admin
-php artisan tenants:migrate                     # run new tenant migrations on every tenant DB
-php artisan tenants:migrate --tenant=acme       # one tenant
+php artisan db:seed --class=MasterAdminSeeder   # (re)create the admin
+php artisan locations:prune --days=30           # delete old location history (scheduled daily)
 php artisan test                                # feature tests
 ```
 
 ## Where things are
 
-- `app/Support/Tenancy/` — `TenantDatabaseManager` (create / migrate / connect / drop), `TenantService`, `TenantContext`, `TenantMailer`
-- `app/Http/Middleware/InitializeTenancy.php` — connects the signed-in tenant's DB, checks status & subscription
-- `app/Http/Controllers/Admin/*` — master admin panel · `app/Http/Controllers/Tenant/*` — tenant panel
-- `database/migrations/` — central DB · `database/migrations/tenant/` — every tenant DB
+- `app/Http/Controllers/Admin/*` — the panel · `app/Http/Controllers/Api/*` — mobile API
+- `app/Models/` — `User`, `Company`, `Site`, `Setting`, `UserLocation`, `ApiToken`
+- `app/Support/AppMailer.php` — sends mail with the saved SMTP settings
+- Permissions are Gates named `<module>.<action>` (e.g. `companies.edit`) defined from `User::MODULES`; routes use `can:` middleware
 - `resources/views/` — Blade views · `public/css/buraq.css` — theme

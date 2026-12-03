@@ -2,34 +2,29 @@
 
 namespace App\Mail;
 
-use App\Models\Tenant;
-use App\Models\TenantScoped\TenantUser;
+use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 
-/**
- * Sent by a tenant to one of its users (through the tenant's own SMTP
- * when configured).
- */
+/** Login details sent to a user created (or updated) from the panel. */
 class UserCredentialsMail extends Mailable
 {
     use Queueable;
 
     public function __construct(
-        public Tenant $tenant,
-        public TenantUser $user,
+        public User $user,
         public ?string $plainPassword,
         public bool $isNew = true,
     ) {}
 
     public function envelope(): Envelope
     {
+        $app = config('app.name');
+
         return new Envelope(
-            subject: $this->isNew
-                ? 'Your '.$this->tenant->name.' account is ready'
-                : 'Your '.$this->tenant->name.' account was updated',
+            subject: $this->isNew ? "Your {$app} account is ready" : "Your {$app} account was updated",
         );
     }
 
@@ -37,6 +32,7 @@ class UserCredentialsMail extends Mailable
     {
         return new Content(markdown: 'mail.user-credentials', with: [
             'loginUrl' => route('login'),
+            'appName' => config('app.name'),
         ]);
     }
 }

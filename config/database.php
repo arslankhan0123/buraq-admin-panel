@@ -32,15 +32,6 @@ return [
 
     'connections' => [
 
-        // Placeholder: re-pointed at runtime to the current tenant's database
-        // by App\Support\Tenancy\TenantDatabaseManager.
-        'tenant' => [
-            'driver' => 'sqlite',
-            'database' => ':memory:',
-            'prefix' => '',
-            'foreign_key_constraints' => true,
-        ],
-
         'sqlite' => [
             'driver' => 'sqlite',
             'url' => env('DB_URL'),

@@ -1,10 +1,8 @@
 <?php
 
 use App\Http\Middleware\AuthenticateApiToken;
-use App\Http\Middleware\EnsureMasterAdmin;
-use App\Http\Middleware\InitializeTenancy;
+use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\RedirectIfSignedIn;
-use App\Http\Middleware\TenantCan;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -19,19 +17,10 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'master' => EnsureMasterAdmin::class,
-            'tenancy' => InitializeTenancy::class,
-            'tenant.can' => TenantCan::class,
+            'active' => EnsureUserIsActive::class,
             'signed.out' => RedirectIfSignedIn::class,
             'api.token' => AuthenticateApiToken::class,
         ]);
-
-        // Tenant DB must be connected before route-model binding resolves
-        // tenant models (users, companies, sites).
-        $middleware->prependToPriorityList(
-            before: \Illuminate\Routing\Middleware\SubstituteBindings::class,
-            prepend: InitializeTenancy::class,
-        );
 
         $middleware->redirectGuestsTo(fn () => route('login'));
     })

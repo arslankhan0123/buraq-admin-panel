@@ -1,7 +1,5 @@
 <?php
 
-use App\Models\Tenant;
-use App\Models\TenantScoped\TenantUser;
 use App\Models\User;
 
 return [
@@ -40,22 +38,9 @@ return [
     */
 
     'guards' => [
-        // Master (platform) administrators.
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
-        ],
-
-        // Tenant owners (account stored in the central tenants table).
-        'tenant' => [
-            'driver' => 'session',
-            'provider' => 'tenants',
-        ],
-
-        // Users created by a tenant (stored in the tenant's own database).
-        'staff' => [
-            'driver' => 'session',
-            'provider' => 'tenant_users',
         ],
     ],
 
@@ -81,21 +66,6 @@ return [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
         ],
-
-        'tenants' => [
-            'driver' => 'eloquent',
-            'model' => Tenant::class,
-        ],
-
-        'tenant_users' => [
-            'driver' => 'eloquent',
-            'model' => TenantUser::class,
-        ],
-
-        // 'users' => [
-        //     'driver' => 'database',
-        //     'table' => 'users',
-        // ],
     ],
 
     /*

@@ -5,7 +5,7 @@ namespace App\Http\Resources\Api;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin \App\Models\TenantScoped\Company */
+/** @mixin \App\Models\Company */
 class CompanyResource extends JsonResource
 {
     public function toArray(Request $request): array

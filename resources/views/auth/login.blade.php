@@ -14,11 +14,11 @@
         </a>
         <div>
             <h2>Welcome back to your <span class="gradient-text">AI-ready</span> control center.</h2>
-            <p>One secure sign-in for master admins, tenant owners and their teams. You will land on the right dashboard automatically.</p>
+            <p>Sign in to manage your companies, sites and team, and to follow live locations.</p>
             <div class="auth-points">
-                <div><x-icon name="database" /> Every tenant runs on its own database</div>
-                <div><x-icon name="shield" /> Role-based access for owners, admins, managers and staff</div>
-                <div><x-icon name="zap" /> Subscription-aware limits, applied instantly</div>
+                <div><x-icon name="database" /> Companies and sites in one place</div>
+                <div><x-icon name="shield" /> Role-based access for admins, managers and staff</div>
+                <div><x-icon name="zap" /> Live location tracking from the mobile app</div>
             </div>
         </div>
         <small class="dim">© {{ date('Y') }} {{ config('app.name') }}</small>

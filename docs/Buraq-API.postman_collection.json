@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "5945a395-9832-48e6-9964-4fd1e1f28e08",
     "name": "Buraq Admin Panel API",
-    "description": "Mobile API for Buraq tenant users.\n\n1. Run **Non-authenticated Endpoints > Auth > Login**. The token is saved automatically.\n2. Everything under **Authenticated Endpoints** then works (Bearer `{{token}}`).\n\nSet the `base_url` collection variable to your server (e.g. http://127.0.0.1:8000/api).",
+    "description": "Mobile API for Buraq users.\n\n1. Run **Non-authenticated Endpoints > Auth > Login**. The token is saved automatically.\n2. Everything under **Authenticated Endpoints** then works (Bearer `{{token}}`).\n\nSet the `base_url` collection variable to your server (e.g. http://127.0.0.1:8000/api).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -57,7 +57,7 @@
                     "login"
                   ]
                 },
-                "description": "Sign in a tenant user. The email is looked up in the central directory to find the user's tenant, then the password is checked against that tenant's own database.\n\nOn success the token is saved automatically to the `token` collection variable.\n\nErrors: 401 invalid_credentials, 402 subscription_expired, 403 tenant_suspended / user_inactive / feature_unavailable, 422 validation, 429 too_many_attempts.",
+                "description": "Sign in with the email and password of a panel user.\n\nOn success the token is saved automatically to the `token` collection variable.\n\nErrors: 401 invalid_credentials, 403 user_inactive, 422 validation, 429 too_many_attempts.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"email\": \"sara@acme.com\",\n  \"password\": \"secret-password\",\n  \"device_name\": \"Postman\"\n}",
@@ -160,7 +160,7 @@
                     "profile"
                   ]
                 },
-                "description": "The signed-in user's profile and tenant."
+                "description": "The signed-in user's profile."
               },
               "response": []
             },
@@ -285,7 +285,7 @@
                     }
                   ]
                 },
-                "description": "Paginated list of the tenant's companies, each with `sites_count`."
+                "description": "Paginated list of the companies, each with `sites_count`."
               },
               "response": []
             },
@@ -366,7 +366,7 @@
                     }
                   ]
                 },
-                "description": "Paginated list of the tenant's sites, each with its company."
+                "description": "Paginated list of the sites, each with its company."
               },
               "response": []
             },
@@ -422,7 +422,7 @@
                     "location"
                   ]
                 },
-                "description": "Send every 10-30 seconds while the user is on duty. Only `latitude` and `longitude` are required. `speed` is metres/second, `accuracy` is metres, `recorded_at` is the device time (defaults to now).\n\nThe tenant's owner, admins and managers see it on the Live locations page.",
+                "description": "Send every 10-30 seconds while the user is on duty. Only `latitude` and `longitude` are required. `speed` is metres/second, `accuracy` is metres, `recorded_at` is the device time (defaults to now).\n\nAdmins and managers see it on the Live locations page.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"latitude\": 31.5204,\n  \"longitude\": 74.3587,\n  \"accuracy\": 12.5,\n  \"speed\": 3.2,\n  \"heading\": 90,\n  \"battery\": 80\n}",

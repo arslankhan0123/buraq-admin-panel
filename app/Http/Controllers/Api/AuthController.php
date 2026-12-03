@@ -5,23 +5,17 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\UserResource;
 use App\Models\ApiToken;
-use App\Models\TenantScoped\TenantUser;
-use App\Models\TenantUserDirectory;
-use App\Support\Tenancy\TenantDatabaseManager;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
-/**
- * Mobile login. Tenant users are stored in their own tenant's database, so
- * the email is first resolved through the central directory to find which
- * tenant (database) the user belongs to.
- */
+/** Mobile login: email + password, returns a bearer token. */
 class AuthController extends Controller
 {
-    public function login(Request $request, TenantDatabaseManager $databases): JsonResponse
+    public function login(Request $request): JsonResponse
     {
         $data = $request->validate([
             'email' => ['required', 'email'],
@@ -36,14 +30,7 @@ class AuthController extends Controller
             return $this->error('Too many attempts. Try again in '.RateLimiter::availableIn($throttleKey).' seconds.', 'too_many_attempts', 429);
         }
 
-        $entry = TenantUserDirectory::with('tenant.plan')->whereRaw('lower(email) = ?', [$email])->first();
-        $tenant = $entry?->tenant;
-        $user = null;
-
-        if ($tenant) {
-            $databases->connect($tenant);
-            $user = TenantUser::whereRaw('lower(email) = ?', [$email])->first();
-        }
+        $user = User::whereRaw('lower(email) = ?', [$email])->first();
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             RateLimiter::hit($throttleKey);
@@ -51,22 +38,13 @@ class AuthController extends Controller
             return $this->error('These credentials do not match our records.', 'invalid_credentials', 401);
         }
 
-        if ($tenant->isSuspended()) {
-            return $this->error('This workspace has been suspended. Please contact your administrator.', 'tenant_suspended', 403);
-        }
-        if (! $tenant->hasFeature('staff_login')) {
-            return $this->error('User logins are not included in this workspace\'s plan.', 'feature_unavailable', 403);
-        }
-        if (! $tenant->subscriptionActive()) {
-            return $this->error('This workspace\'s subscription has expired.', 'subscription_expired', 402);
-        }
         if (! $user->isActive()) {
             return $this->error('Your user account is inactive.', 'user_inactive', 403);
         }
 
         RateLimiter::clear($throttleKey);
 
-        [$token, $plain] = ApiToken::issue($tenant, $user, $data['device_name'] ?? 'mobile');
+        [$token, $plain] = ApiToken::issue($user, $data['device_name'] ?? 'mobile');
         $user->forceFill(['last_login_at' => now()])->save();
 
         return response()->json([
@@ -86,9 +64,7 @@ class AuthController extends Controller
         $current = $request->attributes->get('api_token');
 
         if ($request->boolean('all_devices')) {
-            ApiToken::where('tenant_id', $current->tenant_id)
-                ->where('tenant_user_id', $current->tenant_user_id)
-                ->delete();
+            ApiToken::where('user_id', $current->user_id)->delete();
         } else {
             $current->delete();
         }
