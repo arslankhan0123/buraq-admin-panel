@@ -40,14 +40,14 @@ class User extends Authenticatable
         'sites' => ['label' => 'Sites', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
         'locations' => ['label' => 'Live locations', 'actions' => ['view' => 'View']],
         'forms' => ['label' => 'Forms', 'actions' => ['view' => 'View & fill', 'submissions' => 'See submissions', 'create' => 'Build', 'edit' => 'Edit', 'delete' => 'Delete']],
-        'reports' => ['label' => 'Reports', 'actions' => ['view' => 'View & run', 'create' => 'Build', 'edit' => 'Edit', 'delete' => 'Delete']],
+        'reports' => ['label' => 'Reports', 'actions' => ['view' => 'View, fill & run', 'submissions' => 'See submissions', 'create' => 'Build', 'edit' => 'Edit', 'delete' => 'Delete']],
         'settings' => ['label' => 'Settings', 'actions' => ['smtp' => 'Email (SMTP)']],
     ];
 
     /** Starting permissions suggested when a role is picked (admins always have everything). */
     public const ROLE_PRESETS = [
-        'manager' => ['companies.view', 'companies.create', 'companies.edit', 'companies.delete', 'sites.view', 'sites.create', 'sites.edit', 'sites.delete', 'locations.view', 'forms.view', 'forms.submissions', 'reports.view'],
-        'staff' => ['companies.view', 'sites.view', 'forms.view'],
+        'manager' => ['companies.view', 'companies.create', 'companies.edit', 'companies.delete', 'sites.view', 'sites.create', 'sites.edit', 'sites.delete', 'locations.view', 'forms.view', 'forms.submissions', 'reports.view', 'reports.submissions'],
+        'staff' => ['companies.view', 'sites.view', 'forms.view', 'reports.view'],
     ];
 
     /** @return list<string> every valid permission key */

@@ -2,37 +2,40 @@
 @php
     $editing = $item->exists;
     $isReport = $type === 'report';
+    $isData = $isReport && $kind === 'data'; // a data report (filters -> table); a fillable report works like a form
     $module = $isReport ? 'reports' : 'forms';
     $noun = $isReport ? 'report' : 'form';
-    $typeOptions = $isReport ? \App\Models\DynamicField::REPORT_TYPES : \App\Models\DynamicField::FORM_TYPES;
+    $kindLabel = $isData ? 'data report' : ($isReport ? 'report form' : 'form');
+    $typeOptions = $isData ? \App\Models\DynamicField::REPORT_TYPES : \App\Models\DynamicField::FORM_TYPES;
     $sourceOptions = collect(\App\Support\Builder\Sources::definitions())->map(fn ($d) => $d['label'])->all();
     $dataSource = old('data_source', $item->data_source ?? array_key_first($sourceOptions));
 @endphp
-@section('title', ($editing ? 'Edit ' : 'Build ').$noun)
+@section('title', ($editing ? 'Edit ' : 'Build ').$kindLabel)
 @section('content')
 <div class="page-head">
     <div>
         <div class="breadcrumb"><a href="{{ route('admin.'.$module.'.index') }}">{{ ucfirst($module) }}</a> / <span>{{ $editing ? $item->name : 'New' }}</span></div>
-        <h1>{{ $editing ? 'Edit '.$noun : 'Build a '.$noun }}</h1>
+        <h1>{{ $editing ? 'Edit '.$kindLabel : 'Build a '.$kindLabel }}</h1>
     </div>
 </div>
 
 <form method="POST" action="{{ $editing ? route('admin.'.$module.'.update', $item) : route('admin.'.$module.'.store') }}" id="builder" style="max-width:920px">
     @csrf @if ($editing) @method('PUT') @endif
+    <input type="hidden" name="kind" value="{{ $kind }}">
 
     <div class="card" style="margin-bottom:18px">
         <div class="card-body form-grid">
             <x-field name="name" label="Name" :value="$item->name" required span />
             <x-field name="description" label="Description" type="textarea" :value="$item->description" span />
             <x-field name="status" label="Status" :value="$item->status" :options="['active' => 'Active', 'inactive' => 'Inactive']" required />
-            @if ($isReport)
+            @if ($isData)
                 <x-field name="data_source" label="Report on" :value="$dataSource" :options="$sourceOptions" required id="data_source"
                          hint="Which module's records the report lists." />
             @endif
         </div>
     </div>
 
-    @if ($isReport)
+    @if ($isData)
     <div class="card" style="margin-bottom:18px">
         <div class="card-body">
             <h3 style="margin:0 0 4px">Columns</h3>
@@ -47,14 +50,14 @@
         <div class="card-body">
             <div class="flex items-center" style="justify-content:space-between;margin-bottom:12px">
                 <div>
-                    <h3 style="margin:0 0 4px">{{ $isReport ? 'Filters' : 'Inputs' }}</h3>
-                    <p class="muted" style="margin:0">{{ $isReport ? 'What people can choose before running the report.' : 'The fields people fill in.' }}</p>
+                    <h3 style="margin:0 0 4px">{{ $isData ? 'Filters' : 'Inputs' }}</h3>
+                    <p class="muted" style="margin:0">{{ $isData ? 'What people can choose before running the report.' : 'The fields people fill in.' }}</p>
                 </div>
-                <button type="button" class="btn" id="add-field"><x-icon name="plus" /> Add {{ $isReport ? 'filter' : 'input' }}</button>
+                <button type="button" class="btn" id="add-field"><x-icon name="plus" /> Add {{ $isData ? 'filter' : 'input' }}</button>
             </div>
             @error('fields')<div class="alert alert-error">{{ $message }}</div>@enderror
             <div id="fields"></div>
-            <div class="empty" id="no-fields" style="display:none"><h4>Nothing here yet</h4><p>Press “Add {{ $isReport ? 'filter' : 'input' }}”.</p></div>
+            <div class="empty" id="no-fields" style="display:none"><h4>Nothing here yet</h4><p>Press “Add {{ $isData ? 'filter' : 'input' }}”.</p></div>
         </div>
     </div>
 
@@ -81,7 +84,7 @@
                 @foreach ($typeOptions as $v => $l)<option value="{{ $v }}">{{ $l }}</option>@endforeach
             </select></div>
 
-            @if ($isReport)
+            @if ($isData)
             <div class="field"><label>Filters the column</label><select class="select" data-n="filter_column"></select></div>
             <div class="field"><label>Matches when the column</label><select class="select" data-n="filter_operator"></select></div>
             @endif
@@ -96,7 +99,7 @@
             <div class="field span-2" data-static hidden>
                 <label>Options <small class="dim">(one per line, or value|Label)</small></label>
                 <textarea class="textarea" data-n="options_text" rows="4" placeholder="Option one&#10;Option two"></textarea>
-                @if ($isReport)<span class="hint">Leave empty to use the options of the chosen column (for example the companies list or the statuses).</span>@endif
+                @if ($isData)<span class="hint">Leave empty to use the options of the chosen column (for example the companies list or the statuses).</span>@endif
             </div>
             <div class="field" data-module hidden>
                 <label>Module</label>
@@ -109,7 +112,7 @@
                 <label class="checkbox" style="margin-top:26px"><input type="hidden" data-n="only_active" data-hidden-zero value="0"><input type="checkbox" data-n="only_active" value="1" checked> Only active records</label>
             </div>
 
-            @unless ($isReport)
+            @unless ($isData)
             <div class="field"><label>Placeholder</label><input class="input" data-n="placeholder"></div>
             <div class="field"><label>Help text</label><input class="input" data-n="help"></div>
             <div class="field span-2"><label class="checkbox"><input type="hidden" data-n="required" data-hidden-zero value="0"><input type="checkbox" data-n="required" value="1"> Required</label></div>
@@ -123,7 +126,7 @@
 
 <script>
 (function () {
-    var isReport = @json($isReport);
+    var isReport = @json($isData);
     var catalog = @json($catalog);
     var operatorLabels = @json(\App\Support\Builder\Sources::OPERATORS);
     var initial = @json(array_values($fields));

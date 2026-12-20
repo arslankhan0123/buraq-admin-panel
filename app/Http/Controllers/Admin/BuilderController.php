@@ -33,6 +33,16 @@ class BuilderController extends Controller
         return $request->route()->defaults['type'];
     }
 
+    /** True when this builder request is for a data report (filters -> table) rather than a fillable form. */
+    protected function wantsData(Request $request, DynamicForm $item): bool
+    {
+        if ($item->type !== DynamicForm::TYPE_REPORT) {
+            return false;
+        }
+
+        return $item->exists ? $item->isData() : $request->input('kind', $request->query('kind')) === 'data';
+    }
+
     protected function owned(Request $request, DynamicForm $dynamic): DynamicForm
     {
         abort_unless($dynamic->type === $this->type($request), 404);
@@ -63,6 +73,7 @@ class BuilderController extends Controller
         return view('admin.builder.form', [
             'type' => $type,
             'item' => new DynamicForm(['type' => $type, 'status' => 'active']),
+            'kind' => $request->query('kind') === 'data' && $type === 'report' ? 'data' : 'fill',
             'fields' => old('fields', []),
             'columns' => old('columns', []),
             'catalog' => Sources::catalog(),
@@ -89,7 +100,7 @@ class BuilderController extends Controller
         ])->all());
 
         return view('admin.builder.form', [
-            'type' => $item->type, 'item' => $item, 'fields' => $fields,
+            'type' => $item->type, 'item' => $item, 'kind' => $item->isData() ? 'data' : 'fill', 'fields' => $fields,
             'columns' => old('columns', $item->columns ?? []), 'catalog' => Sources::catalog(),
         ]);
     }
@@ -111,7 +122,7 @@ class BuilderController extends Controller
     /** Validates the builder form and saves the definition and its fields. */
     protected function save(Request $request, DynamicForm $item): DynamicForm
     {
-        $isReport = $item->type === DynamicForm::TYPE_REPORT;
+        $isReport = $this->wantsData($request, $item); // "report" here means a data report; fillable ones behave like forms
         $types = array_keys($isReport ? DynamicField::REPORT_TYPES : DynamicField::FORM_TYPES);
 
         $rules = [
@@ -251,7 +262,7 @@ class BuilderController extends Controller
             }
         }
 
-        if ($renames && ! $item->isReport()) {
+        if ($renames && ! $item->isData()) {
             $item->submissions()->lazyById(200)->each(function (DynamicSubmission $s) use ($renames) {
                 $new = [];
                 foreach ((array) $s->data as $k => $v) {
@@ -326,7 +337,7 @@ class BuilderController extends Controller
         $item = $this->owned($request, $dynamic)->load('fields');
         abort_unless($item->isActive() || Auth::user()->can($item->module().'.edit'), 404);
 
-        if ($item->isReport()) {
+        if ($item->isData()) {
             return $this->run($request, $item);
         }
 
@@ -336,13 +347,13 @@ class BuilderController extends Controller
     public function submit(Request $request, DynamicForm $dynamic): RedirectResponse
     {
         $item = $this->owned($request, $dynamic)->load('fields');
-        abort_unless($item->isActive(), 404);
+        abort_unless($item->isActive() && ! $item->isData(), 404);
 
         $clean = $this->validateSubmission($item, $this->answers($request));
 
         $item->submissions()->create(['user_id' => Auth::id(), 'data' => $clean]);
 
-        return redirect()->route('admin.forms.show', $item)->with('success', 'Submitted. Thank you!');
+        return redirect()->route('admin.'.$item->module().'.show', $item)->with('success', 'Submitted. Thank you!');
     }
 
     /** The answers of a request: text inputs and uploaded files together. */
@@ -417,7 +428,16 @@ class BuilderController extends Controller
         $item = $this->owned($request, $dynamic)->load('fields');
         abort_unless($submission->dynamic_form_id === $item->id, 404);
 
-        return view('admin.builder.submission', ['item' => $item, 'submission' => $submission->load('user:id,name')]);
+        $siblings = $item->submissions();
+
+        return view('admin.builder.submission', [
+            'item' => $item,
+            'submission' => $submission->load('user:id,name,email,role'),
+            // newer / older answer of the same form, for the previous / next buttons
+            'newerId' => (clone $siblings)->where('id', '>', $submission->id)->min('id'),
+            'olderId' => (clone $siblings)->where('id', '<', $submission->id)->max('id'),
+            'total' => (clone $siblings)->count(),
+        ]);
     }
 
     public function downloadFile(Request $request, DynamicForm $dynamic, DynamicSubmission $submission, string $key)
@@ -475,6 +495,7 @@ class BuilderController extends Controller
     public function export(Request $request, DynamicForm $dynamic): StreamedResponse
     {
         $report = $this->owned($request, $dynamic)->load('fields');
+        abort_unless($report->isData(), 404);
         $input = (array) $request->query('f', []);
         $this->runner->validate($report, $input)->validate();
 

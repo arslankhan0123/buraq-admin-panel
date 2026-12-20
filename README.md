@@ -20,7 +20,10 @@ There is **no register route** — an admin (or a user allowed to add users) cre
 
 **Forms** (sidebar → Forms → Build form): add inputs (text, long text, number, email, date, dropdown, multi-select, checkbox, file / image upload), mark them required, reorder them. People fill the form in the panel or in the mobile app; answers are kept under *Answers* and can be downloaded as CSV.
 
-**Reports** (sidebar → Reports → Build report): pick what to report on (Users, Companies or Sites), tick the columns to show and add filters. Anyone with the permission opens the report, picks the filters and gets a table plus a CSV download.
+**Reports** (sidebar → Reports) come in two kinds:
+
+- **Report form** (*Build report form*): works exactly like a form. You add inputs (with dropdowns that read live from Users, Companies or Sites, file uploads and so on); people fill it in and submit it as a report, in the panel or from the mobile app. Submitted reports are listed under *Answers*, can be opened one by one and downloaded as CSV.
+- **Data report** (*Build data report*): pick what to report on (Users, Companies or Sites), tick the columns and add filters. Opening it shows a table that can be filtered and downloaded as CSV.
 
 Uploaded files (max 10 MB; images, PDF, Office files, csv, txt, zip) are stored privately in `storage/app/private/dynamic/` and can only be downloaded from the Answers page by users with the *See submissions* permission. If uploads fail, raise `upload_max_filesize` and `post_max_size` in `php.ini` (PHP defaults to 2 MB).
 

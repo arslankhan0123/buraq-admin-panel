@@ -33,6 +33,8 @@ class FormController extends Controller
             'type' => $form->type,
             'name' => $form->name,
             'description' => $form->description,
+            // 'fill' = filled in and submitted (forms, report forms); 'data' = run with filters
+            'kind' => $form->isData() ? 'data' : 'fill',
         ];
 
         if ($withFields) {
@@ -73,8 +75,23 @@ class FormController extends Controller
     /** POST /api/forms/{id}/submissions  body: {"data": {"<key>": value, ...}} */
     public function submit(Request $request, int $id): JsonResponse
     {
-        $this->allowed($request, 'forms');
-        $form = $this->find('form', $id);
+        return $this->store($request, 'form', $id);
+    }
+
+    /** POST /api/reports/{id}/submissions: submit a report form (same body as a form). */
+    public function submitReport(Request $request, int $id): JsonResponse
+    {
+        return $this->store($request, 'report', $id);
+    }
+
+    protected function store(Request $request, string $type, int $id): JsonResponse
+    {
+        $this->allowed($request, $type === 'form' ? 'forms' : 'reports');
+        $form = $this->find($type, $id);
+
+        if ($form->isData()) {
+            return ApiResponse::error('This report lists data and cannot be submitted. Use /reports/{id}/run.', 'not_fillable', 422);
+        }
 
         $clean = $this->builder->validateSubmission($form, $this->builder->answers($request));
         $submission = $form->submissions()->create(['user_id' => $request->user()->id, 'data' => $clean]);
@@ -104,6 +121,11 @@ class FormController extends Controller
     {
         $this->allowed($request, 'reports');
         $report = $this->find('report', $id);
+
+        if (! $report->isData()) {
+            return ApiResponse::error('This report is a form to fill in. Submit it with POST /reports/{id}/submissions.', 'not_runnable', 422);
+        }
+
         $request->validate(['per_page' => ['nullable', 'integer', 'min:1', 'max:100']]);
 
         $input = (array) $request->query('f', []);

@@ -1,37 +1,55 @@
 @extends('layouts.app')
+@php $module = $item->module(); @endphp
 @section('title', $item->name.' · Answers')
 @section('content')
+@include('admin.builder._answer-styles')
 <div class="page-head">
     <div>
-        <div class="breadcrumb"><a href="{{ route('admin.forms.index') }}">Forms</a> / <a href="{{ route('admin.forms.show', $item) }}">{{ $item->name }}</a> / <span>Answers</span></div>
-        <h1>Answers</h1>
-        <p>Dropdown answers show the current name of the record that was picked.</p>
+        <div class="breadcrumb"><a href="{{ route('admin.'.$module.'.index') }}">{{ ucfirst($module) }}</a> / <a href="{{ route('admin.'.$module.'.show', $item) }}">{{ $item->name }}</a> / <span>Answers</span></div>
+        <h1>Answers <span class="badge badge-info no-dot" style="vertical-align:middle">{{ number_format($submissions->total()) }}</span></h1>
+        <p>{{ $item->name }} · dropdown answers show the current name of the record that was picked.</p>
     </div>
     <div class="flex items-center gap-3 wrap">
-        <a href="{{ route('admin.forms.submissions.export', $item) }}" class="btn"><x-icon name="arrow-right" /> Download CSV</a>
+        <a href="{{ route('admin.'.$module.'.show', $item) }}" class="btn"><x-icon name="plus" /> New answer</a>
+        <a href="{{ route('admin.'.$module.'.submissions.export', $item) }}" class="btn"><x-icon name="arrow-right" /> Download CSV</a>
     </div>
 </div>
 <div class="card">
     @if ($submissions->isEmpty())
-        <div class="empty"><x-icon name="layers" /><h4>No answers yet</h4><p>Answers appear here as people submit the form.</p></div>
+        <div class="empty"><x-icon name="layers" /><h4>No answers yet</h4><p>Answers appear here as people submit the {{ $item->isReport() ? 'report' : 'form' }}.</p></div>
     @else
     <div class="table-wrap">
-        <table class="table">
-            <thead><tr><th>Submitted</th><th>By</th>@foreach ($item->fields as $f)<th>{{ $f->label }}</th>@endforeach<th></th></tr></thead>
+        <table class="table cards">
+            <thead><tr><th>Answer</th><th>Submitted by</th>@foreach ($item->fields as $f)<th>{{ $f->label }}</th>@endforeach<th class="text-right">Actions</th></tr></thead>
             <tbody>
             @foreach ($submissions as $s)
+                @php
+                    $name = $s->user?->name ?? 'Unknown';
+                    $ini = collect(explode(' ', trim($name)))->filter()->take(2)->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->implode('');
+                    $viewUrl = route('admin.'.$module.'.submissions.show', [$item, $s]);
+                @endphp
                 <tr>
-                    <td class="muted">{{ $s->created_at->format('d M Y H:i') }}</td>
-                    <td>{{ $s->user?->name ?? '—' }}</td>
-                    @foreach ($item->fields as $f)<td>
-                        @if ($f->type === 'file' && ! empty($s->data[$f->key]['path']))
-                            <a href="{{ route('admin.forms.submissions.file', [$item, $s, $f->key]) }}">{{ $s->data[$f->key]['name'] }}</a>
-                        @else{{ $f->display($s->data[$f->key] ?? null) }}@endif
-                    </td>@endforeach
-                    <td><div class="actions">
-                        <a href="{{ route('admin.forms.submissions.show', [$item, $s]) }}" class="btn btn-sm btn-icon" title="View"><x-icon name="eye" /></a>
-                        @can('forms.delete')
-                        <form method="POST" action="{{ route('admin.forms.submissions.destroy', [$item, $s]) }}" data-confirm="Delete this answer?">
+                    <td class="cell-first"><a href="{{ $viewUrl }}"><strong>#{{ $s->id }}</strong></a>
+                        <small class="dim" style="display:block" title="{{ $s->created_at->format('d M Y H:i:s') }}">{{ $s->created_at->format('d M Y, H:i') }}</small></td>
+                    <td data-label="By"><div class="ans-by"><span class="ans-avatar">{{ $ini }}</span><div><strong>{{ $name }}</strong><small>{{ $s->created_at->diffForHumans() }}</small></div></div></td>
+                    @foreach ($item->fields as $f)
+                        @php $v = $s->data[$f->key] ?? null; @endphp
+                        <td data-label="{{ $f->label }}">
+                            @if ($f->type === 'file')
+                                @if (! empty($v['path']))<a class="ans-chip" href="{{ $viewUrl }}" title="{{ $v['name'] }}">{{ pathinfo($v['name'], PATHINFO_EXTENSION) ?: 'file' }} · {{ \Illuminate\Support\Str::limit(pathinfo($v['name'], PATHINFO_FILENAME), 18) }}</a>@else<span class="dim">—</span>@endif
+                            @elseif ($f->type === 'checkbox')
+                                <span class="badge {{ $v ? 'badge-success' : 'badge-muted' }}">{{ $v ? 'Yes' : 'No' }}</span>
+                            @elseif ($f->type === 'select' || $f->type === 'multiselect')
+                                @if ($f->display($v) === '')<span class="dim">—</span>@else<span class="ans-pill" style="padding:2px 10px;font-size:12.5px"><span class="ans-clip">{{ $f->display($v) }}</span></span>@endif
+                            @else
+                                @if ($f->display($v) === '')<span class="dim">—</span>@else<span class="ans-clip" title="{{ $f->display($v) }}">{{ $f->display($v) }}</span>@endif
+                            @endif
+                        </td>
+                    @endforeach
+                    <td class="cell-actions"><div class="actions">
+                        <a href="{{ $viewUrl }}" class="btn btn-sm" title="View"><x-icon name="eye" /> View</a>
+                        @can($module.'.delete')
+                        <form method="POST" action="{{ route('admin.'.$module.'.submissions.destroy', [$item, $s]) }}" data-confirm="Delete this answer?">
                             @csrf @method('DELETE') <button class="btn btn-sm btn-icon btn-danger" title="Delete"><x-icon name="trash" /></button>
                         </form>@endcan
                     </div></td>
