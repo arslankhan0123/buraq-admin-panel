@@ -26,6 +26,13 @@ Route::name('api.')->group(function () {
         Route::get('sites', [Api\SiteController::class, 'index'])->name('sites.index');
         Route::get('sites/{id}', [Api\SiteController::class, 'show'])->whereNumber('id')->name('sites.show');
 
+        Route::get('forms', [Api\FormController::class, 'forms'])->name('forms.index');
+        Route::get('forms/{id}', [Api\FormController::class, 'showForm'])->whereNumber('id')->name('forms.show');
+        Route::post('forms/{id}/submissions', [Api\FormController::class, 'submit'])->whereNumber('id')->name('forms.submit');
+        Route::get('reports', [Api\FormController::class, 'reports'])->name('reports.index');
+        Route::get('reports/{id}', [Api\FormController::class, 'showReport'])->whereNumber('id')->name('reports.show');
+        Route::get('reports/{id}/run', [Api\FormController::class, 'run'])->whereNumber('id')->name('reports.run');
+
         Route::post('location', [Api\LocationController::class, 'store'])->name('location.store');
         Route::post('location/batch', [Api\LocationController::class, 'batch'])->name('location.batch');
         Route::get('location/latest', [Api\LocationController::class, 'latest'])->name('location.latest');

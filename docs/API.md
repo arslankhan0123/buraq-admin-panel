@@ -11,17 +11,38 @@ All requests and responses are JSON. Send `Accept: application/json` on every re
 - Send the token on every request: `Authorization: Bearer <token>`.
 - Tokens last 90 days, and are revoked on logout or when the user changes their password on another device.
 
-## Errors
+## Response format
 
-| Status | Meaning | `code` |
+**Every** response has the same three parts:
+
+```json
+{ "status": "Success", "message": "Companies fetched.", "data": { ... } }
+```
+
+- `status`: `"Success"` or `"Error"`.
+- `message`: a short human-readable sentence you can show to the user.
+- `data`: the result as an object named after the module. A list has `count`, the list (`companies`, `sites`, `forms`, `reports`, `rows`) and, when paged, `pagination`. A single record sits under its own name (`company`, `site`, `user`, `form`, `report`, `location`). It is `{}` when there is nothing to return.
+
+List example:
+```json
+{ "status": "Success", "message": "Sites fetched.",
+  "data": { "count": 1, "sites": [ { "id": 5, "name": "Plant 1" } ],
+            "pagination": { "current_page": 1, "last_page": 1, "per_page": 20, "total": 1 } } }
+```
+
+Errors have no `data`:
+```json
+{ "status": "Error", "message": "Unauthenticated. Please sign in again.", "code": "unauthenticated" }
+```
+Validation errors (422) also carry `errors`, keyed by field: `{ "status": "Error", "message": "The email field is required.", "code": "validation_failed", "errors": { "email": ["The email field is required."] } }`.
+
+| HTTP | Meaning | `code` |
 |---|---|---|
 | 401 | Missing / invalid / expired token, or wrong credentials | `unauthenticated`, `invalid_credentials` |
-| 403 | User account is inactive | `user_inactive` |
-| 404 | Record not found | |
-| 422 | Validation error: `{ "message": "...", "errors": { "field": ["..."] } }` | |
-| 429 | Too many login attempts | `too_many_attempts` |
-
-Error shape: `{ "message": "Human readable text", "code": "machine_code" }`
+| 403 | Inactive account, or no permission | `user_inactive`, `forbidden` |
+| 404 | Not found | `not_found` |
+| 422 | Validation error | `validation_failed` |
+| 429 | Too many attempts / requests | `too_many_attempts`, `too_many_requests` |
 
 ---
 
@@ -36,6 +57,7 @@ Error shape: `{ "message": "Human readable text", "code": "machine_code" }`
 Response `200`:
 ```json
 {
+  "status": "Success",
   "message": "Signed in.",
   "data": {
     "token": "12|Xk3...",
@@ -54,11 +76,11 @@ Revokes the current token. Send `{ "all_devices": true }` to revoke every token 
 ## Profile
 
 ### GET `/profile`
-Returns `{ "data": { ...user } }`.
+Returns `data.user`.
 
 ### PUT `/profile`
 Any of: `name`, `email`, `phone`. Email must be unique across the whole system (it is the login).
-Returns `{ "message": "Profile updated.", "data": { ...user } }`.
+Returns `data.user`.
 
 ### PUT `/profile/password`
 ```json
@@ -75,16 +97,19 @@ Query: `search` (name / email / city), `status`, `per_page` (1-100, default 20),
 
 ```json
 {
-  "data": [ { "id": 1, "name": "Acme Steel", "email": null, "phone": null, "registration_no": null,
-              "address": null, "city": "Lahore", "country": "Pakistan", "status": "active",
-              "sites_count": 2, "created_at": "..." } ],
-  "links": { "first": "...", "last": "...", "prev": null, "next": "..." },
-  "meta": { "current_page": 1, "last_page": 1, "per_page": 20, "total": 1 }
+  "status": "Success", "message": "Companies fetched.",
+  "data": {
+    "count": 1,
+    "companies": [ { "id": 1, "name": "Acme Steel", "email": null, "phone": null, "registration_no": null,
+                     "address": null, "city": "Lahore", "country": "Pakistan", "status": "active",
+                     "sites_count": 2, "created_at": "..." } ],
+    "pagination": { "current_page": 1, "last_page": 1, "per_page": 20, "total": 1 }
+  }
 }
 ```
 
 ### GET `/companies/{id}`
-Same fields plus a `sites` array.
+`data.company`: same fields plus a `sites` array.
 
 ## Sites
 
@@ -92,13 +117,61 @@ Same fields plus a `sites` array.
 Query: `search` (name / code / city), `company_id`, `status`, `per_page`, `page`.
 
 ```json
-{ "data": [ { "id": 5, "company_id": 1, "company": { "id": 1, "name": "Acme Steel" }, "name": "Plant 1", "code": "P1",
-              "address": null, "city": "Lahore", "contact_person": null, "contact_phone": null, "status": "active", "created_at": "..." } ],
-  "links": {}, "meta": {} }
+{ "status": "Success", "message": "Sites fetched.",
+  "data": { "count": 1,
+            "sites": [ { "id": 5, "company_id": 1, "company": { "id": 1, "name": "Acme Steel" }, "name": "Plant 1", "code": "P1",
+                         "address": null, "city": "Lahore", "contact_person": null, "contact_phone": null, "status": "active", "created_at": "..." } ],
+            "pagination": { "current_page": 1, "last_page": 1, "per_page": 20, "total": 1 } } }
 ```
 
 ### GET `/sites/{id}`
-Returns `{ "data": { ...site } }`.
+Returns `data.site`.
+
+---
+
+## Forms (dynamic)
+
+Forms are built in the admin panel (**Forms**). The user needs the `forms.view` permission; otherwise `403`.
+
+### GET `/forms`
+Active forms: `data.count` and `data.forms` (`id`, `type`, `name`, `description`).
+
+### GET `/forms/{id}`
+The form with its inputs under `data.form`:
+
+```json
+{ "status": "Success", "message": "Form fetched.", "data": { "form": { "id": 3, "name": "Site visit", "fields": [
+  { "key": "assignee", "label": "Assign to", "type": "select", "required": true,
+    "placeholder": null, "help": null,
+    "options": [ { "value": "1", "label": "Sara" }, { "value": "2", "label": "Ali" } ] },
+  { "key": "note", "label": "Note", "type": "text", "required": false, "options": null }
+] } } }
+```
+
+Input types: `text`, `textarea`, `number`, `email`, `date`, `select`, `multiselect`, `checkbox`, `file`.
+Dropdown `options` are read from the database on **every request**: when a dropdown reads from a module (users, companies, sites), a record added later appears without changing the form.
+
+### POST `/forms/{id}/submissions`
+Body: `{ "data": { "<key>": value } }`. Dropdowns take the option `value`, multi-select an array of values, checkbox `true`/`false`.
+For a `file` input send the request as `multipart/form-data` and name the part `data[<key>]` (jpg, png, gif, webp, pdf, doc/docx, xls/xlsx, csv, txt, zip; max 10 MB).
+`201` on success (`data.submission.id`); `422` with `errors["data.<key>"]` when something is missing or not an allowed option.
+
+## Reports (dynamic)
+
+Needs the `reports.view` permission.
+
+### GET `/reports` and GET `/reports/{id}`
+Same shape as forms (`data.reports` / `data.report`); `fields` are the report's **filters** (with live `options`).
+
+### GET `/reports/{id}/run?f[<key>]=value&per_page=25`
+```json
+{ "status": "Success", "message": "Report generated.",
+  "data": { "count": 1, "report": { "id": 2, "name": "Sites report" },
+            "columns": [ { "key": "name", "label": "Name" } ],
+            "rows": [ { "name": "Alpha Yard" } ],
+            "pagination": { "current_page": 1, "last_page": 1, "per_page": 25, "total": 1 } } }
+```
+Rows hold display text (a company column shows the company name). Required filters left empty or values that are not allowed give `422`.
 
 ---
 
@@ -128,10 +201,10 @@ For points collected while the phone was offline (max 200 per request):
 ```json
 { "locations": [ { "latitude": 31.53, "longitude": 74.36, "recorded_at": "2026-12-02T03:10:00+05:00" } ] }
 ```
-Returns `201` `{ "data": { "saved": 1 } }`.
+Returns `201` with `data.saved`.
 
 ### GET `/location/latest`
-The signed-in user's last known position (`data` is `null` if none yet).
+The signed-in user's last known position (`data.location` is `null` if none yet).
 
 ---
 

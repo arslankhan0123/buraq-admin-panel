@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\UserResource;
 use App\Models\ApiToken;
+use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -14,9 +15,9 @@ use Illuminate\Validation\ValidationException;
 
 class ProfileController extends Controller
 {
-    public function show(Request $request): UserResource
+    public function show(Request $request): JsonResponse
     {
-        return new UserResource($request->user());
+        return ApiResponse::success('Profile fetched.', ['user' => (new UserResource($request->user()))->resolve()]);
     }
 
     public function update(Request $request): JsonResponse
@@ -31,10 +32,7 @@ class ProfileController extends Controller
 
         $user->update($data);
 
-        return response()->json([
-            'message' => 'Profile updated.',
-            'data' => new UserResource($user->fresh()),
-        ]);
+        return ApiResponse::success('Profile updated.', ['user' => (new UserResource($user->fresh()))->resolve()]);
     }
 
     public function password(Request $request): JsonResponse
@@ -58,6 +56,6 @@ class ProfileController extends Controller
             ->whereKeyNot($current->id)
             ->delete();
 
-        return response()->json(['message' => 'Password changed. Other devices were signed out.']);
+        return ApiResponse::success('Password changed. Other devices were signed out.');
     }
 }

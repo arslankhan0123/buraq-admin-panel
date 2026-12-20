@@ -41,6 +41,35 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
     Route::resource('sites', Admin\SiteController::class)->only(['edit', 'update'])->middleware('can:sites.edit');
     Route::resource('sites', Admin\SiteController::class)->only('destroy')->middleware('can:sites.delete');
 
+    // Dynamic forms and reports. The same controller serves both; the route default tells it which.
+    foreach (['forms' => 'form', 'reports' => 'report'] as $module => $type) {
+        $d = ['type' => $type];
+        Route::prefix($module)->name("$module.")->group(function () use ($module, $d, $type) {
+            $c = Admin\BuilderController::class;
+            Route::get('/', [$c, 'index'])->defaults('type', $d['type'])->middleware("can:$module.view")->name('index');
+            Route::get('create', [$c, 'create'])->defaults('type', $d['type'])->middleware("can:$module.create")->name('create');
+            Route::post('/', [$c, 'store'])->defaults('type', $d['type'])->middleware("can:$module.create")->name('store');
+            Route::get('{dynamic}/edit', [$c, 'edit'])->defaults('type', $d['type'])->middleware("can:$module.edit")->whereNumber('dynamic')->name('edit');
+            Route::put('{dynamic}', [$c, 'update'])->defaults('type', $d['type'])->middleware("can:$module.edit")->whereNumber('dynamic')->name('update');
+            Route::delete('{dynamic}', [$c, 'destroy'])->defaults('type', $d['type'])->middleware("can:$module.delete")->whereNumber('dynamic')->name('destroy');
+
+            if ($type === 'form') {
+                Route::post('{dynamic}/submit', [$c, 'submit'])->defaults('type', $d['type'])->middleware('can:forms.view')->whereNumber('dynamic')->name('submit');
+                Route::middleware('can:forms.submissions')->group(function () use ($c, $d) {
+                    Route::get('{dynamic}/submissions', [$c, 'submissions'])->defaults('type', $d['type'])->whereNumber('dynamic')->name('submissions');
+                    Route::get('{dynamic}/submissions/export', [$c, 'exportSubmissions'])->defaults('type', $d['type'])->whereNumber('dynamic')->name('submissions.export');
+                    Route::get('{dynamic}/submissions/{submission}', [$c, 'showSubmission'])->defaults('type', $d['type'])->whereNumber(['dynamic', 'submission'])->name('submissions.show');
+                    Route::get('{dynamic}/submissions/{submission}/files/{key}', [$c, 'downloadFile'])->defaults('type', $d['type'])->whereNumber(['dynamic', 'submission'])->name('submissions.file');
+                    Route::delete('{dynamic}/submissions/{submission}', [$c, 'destroySubmission'])->defaults('type', $d['type'])->whereNumber(['dynamic', 'submission'])->name('submissions.destroy');
+                });
+            } else {
+                Route::get('{dynamic}/export', [$c, 'export'])->defaults('type', $d['type'])->middleware('can:reports.view')->whereNumber('dynamic')->name('export');
+            }
+
+            Route::get('{dynamic}', [$c, 'show'])->defaults('type', $d['type'])->middleware("can:$module.view")->whereNumber('dynamic')->name('show');
+        });
+    }
+
     // Live locations
     Route::middleware('can:locations.view')->prefix('locations')->name('locations.')->group(function () {
         Route::get('/', [Admin\LocationController::class, 'index'])->name('index');

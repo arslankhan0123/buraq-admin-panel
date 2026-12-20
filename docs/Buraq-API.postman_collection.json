@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "5945a395-9832-48e6-9964-4fd1e1f28e08",
     "name": "Buraq Admin Panel API",
-    "description": "Mobile API for Buraq users.\n\n1. Run **Non-authenticated Endpoints > Auth > Login**. The token is saved automatically.\n2. Everything under **Authenticated Endpoints** then works (Bearer `{{token}}`).\n\nSet the `base_url` collection variable to your server (e.g. http://127.0.0.1:8000/api).",
+    "description": "Mobile API for Buraq users.\n\n1. Run **Non-authenticated Endpoints > Auth > Login**. The token is saved automatically.\n2. Everything under **Authenticated Endpoints** then works (Bearer `{{token}}`).\n\nSet the `base_url` collection variable to your server (e.g. http://127.0.0.1:8000/api).\n\nEvery response is {status, message, data}. Errors are {status:\"Error\", message, code, errors?}.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -391,6 +391,183 @@
                   ]
                 },
                 "description": "One site with its company."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Forms",
+          "item": [
+            {
+              "name": "List Forms",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/forms",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "forms"
+                  ]
+                },
+                "description": "Active forms the signed-in user can fill. Needs the `forms.view` permission."
+              },
+              "response": []
+            },
+            {
+              "name": "Show Form",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/forms/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "forms",
+                    "1"
+                  ]
+                },
+                "description": "The form with its inputs. For dropdowns, `options` is read from the database on every call, so new users/companies/sites appear automatically."
+              },
+              "response": []
+            },
+            {
+              "name": "Submit Form",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/forms/1/submissions",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "forms",
+                    "1",
+                    "submissions"
+                  ]
+                },
+                "description": "Send the answers as `data`, keyed by each field `key`. Dropdown values are the option `value`; multi-select takes an array; checkbox takes true/false. 422 lists what is wrong.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"data\": {\n    \"assignee\": \"1\",\n    \"note\": \"Checked on site\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Reports",
+          "item": [
+            {
+              "name": "List Reports",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/reports",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "reports"
+                  ]
+                },
+                "description": "Active reports the signed-in user can run. Needs the `reports.view` permission."
+              },
+              "response": []
+            },
+            {
+              "name": "Show Report",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/reports/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "reports",
+                    "1"
+                  ]
+                },
+                "description": "The report with its filters; dropdown options are live."
+              },
+              "response": []
+            },
+            {
+              "name": "Run Report",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/reports/1/run?f[company]=1&per_page=25",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "reports",
+                    "1",
+                    "run"
+                  ],
+                  "query": [
+                    {
+                      "key": "f[company]",
+                      "value": "1"
+                    },
+                    {
+                      "key": "per_page",
+                      "value": "25"
+                    }
+                  ]
+                },
+                "description": "Runs the report. Pass each filter as `f[<key>]`. Returns `columns`, `rows` (keyed by column) and pagination `meta`."
               },
               "response": []
             }

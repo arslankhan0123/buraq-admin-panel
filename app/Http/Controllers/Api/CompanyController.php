@@ -6,12 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\CompanyResource;
 use App\Models\Company;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use App\Support\ApiResponse;
+use Illuminate\Http\JsonResponse;
 
 class CompanyController extends Controller
 {
     /** GET /api/companies?search=&status=&per_page= */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): JsonResponse
     {
         $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
@@ -32,14 +33,14 @@ class CompanyController extends Controller
             ->paginate($request->integer('per_page', 20))
             ->withQueryString();
 
-        return CompanyResource::collection($companies);
+        return ApiResponse::list('Companies fetched.', 'companies', CompanyResource::collection($companies->getCollection())->resolve(), $companies);
     }
 
     /** GET /api/companies/{id} (includes the company's sites) */
-    public function show(int $id): CompanyResource
+    public function show(int $id): JsonResponse
     {
         $company = Company::with('sites')->withCount('sites')->findOrFail($id);
 
-        return new CompanyResource($company);
+        return ApiResponse::success('Company fetched.', ['company' => (new CompanyResource($company))->resolve()]);
     }
 }
