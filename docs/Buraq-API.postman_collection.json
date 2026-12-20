@@ -454,10 +454,6 @@
                   {
                     "key": "Accept",
                     "value": "application/json"
-                  },
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
                   }
                 ],
                 "url": {
@@ -471,15 +467,28 @@
                     "submissions"
                   ]
                 },
-                "description": "Send the answers as `data`, keyed by each field `key`. Dropdown values are the option `value`; multi-select takes an array; checkbox takes true/false. 422 lists what is wrong.",
+                "description": "Send the answers as `data`, keyed by each field `key`. Dropdown values are the option `value`; multi-select takes an array; checkbox takes true/false. 422 lists what is wrong. Body is form-data. Replace the keys with the ones from the Show response. Tick the file row only if the form has a file input.",
                 "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"data\": {\n    \"assignee\": \"1\",\n    \"note\": \"Checked on site\"\n  }\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "data[city]",
+                      "value": "Lahore",
+                      "type": "text"
+                    },
+                    {
+                      "key": "data[site]",
+                      "value": "2",
+                      "type": "text"
+                    },
+                    {
+                      "key": "data[image]",
+                      "type": "file",
+                      "src": [],
+                      "disabled": true,
+                      "description": "Choose a file and tick this row when the form has a file input."
                     }
-                  }
+                  ]
                 }
               },
               "response": []
@@ -508,7 +517,7 @@
                     "reports"
                   ]
                 },
-                "description": "Active reports the signed-in user can run. Needs the `reports.view` permission."
+                "description": "Active reports. Each has a \"kind\": \"fill\" (submit it) or \"data\" (run it with filters)."
               },
               "response": []
             },
@@ -533,6 +542,53 @@
                   ]
                 },
                 "description": "The report with its filters; dropdown options are live."
+              },
+              "response": []
+            },
+            {
+              "name": "Submit Report",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/reports/1/submissions",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "reports",
+                    "1",
+                    "submissions"
+                  ]
+                },
+                "description": "Submits a report form (kind \"fill\"). Same as Submit Form: name every input data[KEY] with the key from Show Report. A data report cannot be submitted. Body is form-data. Replace the keys with the ones from the Show response. Tick the file row only if the form has a file input.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "data[site]",
+                      "value": "5",
+                      "type": "text"
+                    },
+                    {
+                      "key": "data[notes]",
+                      "value": "Work finished",
+                      "type": "text"
+                    },
+                    {
+                      "key": "data[photo]",
+                      "type": "file",
+                      "src": [],
+                      "disabled": true,
+                      "description": "Choose a file and tick this row when the form has a file input."
+                    }
+                  ]
+                }
               },
               "response": []
             },
@@ -567,7 +623,7 @@
                     }
                   ]
                 },
-                "description": "Runs the report. Pass each filter as `f[<key>]`. Returns `columns`, `rows` (keyed by column) and pagination `meta`."
+                "description": "Runs the report. Pass each filter as `f[<key>]`. Returns `columns`, `rows` (keyed by column) and pagination `meta`. Only for kind \"data\"."
               },
               "response": []
             }

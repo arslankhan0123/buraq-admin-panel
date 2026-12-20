@@ -1,14 +1,15 @@
 @extends('layouts.app')
+@php $module = $item->module(); @endphp
 @section('title', $item->name.' · Answers')
 @section('content')
 <div class="page-head">
     <div>
-        <div class="breadcrumb"><a href="{{ route('admin.forms.index') }}">Forms</a> / <a href="{{ route('admin.forms.show', $item) }}">{{ $item->name }}</a> / <span>Answers</span></div>
+        <div class="breadcrumb"><a href="{{ route('admin.'.$module.'.index') }}">{{ ucfirst($module) }}</a> / <a href="{{ route('admin.'.$module.'.show', $item) }}">{{ $item->name }}</a> / <span>Answers</span></div>
         <h1>Answers</h1>
         <p>Dropdown answers show the current name of the record that was picked.</p>
     </div>
     <div class="flex items-center gap-3 wrap">
-        <a href="{{ route('admin.forms.submissions.export', $item) }}" class="btn"><x-icon name="arrow-right" /> Download CSV</a>
+        <a href="{{ route('admin.'.$module.'.submissions.export', $item) }}" class="btn"><x-icon name="arrow-right" /> Download CSV</a>
     </div>
 </div>
 <div class="card">
@@ -25,13 +26,13 @@
                     <td>{{ $s->user?->name ?? '—' }}</td>
                     @foreach ($item->fields as $f)<td>
                         @if ($f->type === 'file' && ! empty($s->data[$f->key]['path']))
-                            <a href="{{ route('admin.forms.submissions.file', [$item, $s, $f->key]) }}">{{ $s->data[$f->key]['name'] }}</a>
+                            <a href="{{ route('admin.'.$module.'.submissions.file', [$item, $s, $f->key]) }}">{{ $s->data[$f->key]['name'] }}</a>
                         @else{{ $f->display($s->data[$f->key] ?? null) }}@endif
                     </td>@endforeach
                     <td><div class="actions">
-                        <a href="{{ route('admin.forms.submissions.show', [$item, $s]) }}" class="btn btn-sm btn-icon" title="View"><x-icon name="eye" /></a>
-                        @can('forms.delete')
-                        <form method="POST" action="{{ route('admin.forms.submissions.destroy', [$item, $s]) }}" data-confirm="Delete this answer?">
+                        <a href="{{ route('admin.'.$module.'.submissions.show', [$item, $s]) }}" class="btn btn-sm btn-icon" title="View"><x-icon name="eye" /></a>
+                        @can($module.'.delete')
+                        <form method="POST" action="{{ route('admin.'.$module.'.submissions.destroy', [$item, $s]) }}" data-confirm="Delete this answer?">
                             @csrf @method('DELETE') <button class="btn btn-sm btn-icon btn-danger" title="Delete"><x-icon name="trash" /></button>
                         </form>@endcan
                     </div></td>

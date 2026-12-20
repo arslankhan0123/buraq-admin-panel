@@ -134,7 +134,7 @@ Returns `data.site`.
 Forms are built in the admin panel (**Forms**). The user needs the `forms.view` permission; otherwise `403`.
 
 ### GET `/forms`
-Active forms: `data.count` and `data.forms` (`id`, `type`, `name`, `description`).
+Active forms: `data.count` and `data.forms` (`id`, `type`, `name`, `description`, `kind`).
 
 ### GET `/forms/{id}`
 The form with its inputs under `data.form`:
@@ -158,12 +158,21 @@ For a `file` input send the request as `multipart/form-data` and name the part `
 
 ## Reports (dynamic)
 
-Needs the `reports.view` permission.
+Needs the `reports.view` permission. A report has a `kind`:
 
-### GET `/reports` and GET `/reports/{id}`
-Same shape as forms (`data.reports` / `data.report`); `fields` are the report's **filters** (with live `options`).
+- **`fill`**: a report form. The user fills it in and submits it, exactly like a form.
+- **`data`**: a report that lists records. It is run with filters.
 
-### GET `/reports/{id}/run?f[<key>]=value&per_page=25`
+### GET `/reports`
+`data.count` and `data.reports` (`id`, `type`, `name`, `description`, `kind`).
+
+### GET `/reports/{id}`
+`data.report` with `kind` and `fields`. For a `fill` report the fields are the inputs (same types and live dropdown options as a form). For a `data` report they are the filters.
+
+### POST `/reports/{id}/submissions`  (kind `fill`)
+Same body as a form: `data[KEY]` for each input, multipart/form-data when there is a file input. `201` with `data.submission.id`. A `data` report answers `422` with code `not_fillable`.
+
+### GET `/reports/{id}/run?f[<key>]=value&per_page=25`  (kind `data`)
 ```json
 { "status": "Success", "message": "Report generated.",
   "data": { "count": 1, "report": { "id": 2, "name": "Sites report" },
@@ -171,7 +180,7 @@ Same shape as forms (`data.reports` / `data.report`); `fields` are the report's 
             "rows": [ { "name": "Alpha Yard" } ],
             "pagination": { "current_page": 1, "last_page": 1, "per_page": 25, "total": 1 } } }
 ```
-Rows hold display text (a company column shows the company name). Required filters left empty or values that are not allowed give `422`.
+Rows hold display text (a company column shows the company name). Required filters left empty or values that are not allowed give `422`. A `fill` report answers `422` with code `not_runnable`.
 
 ---
 

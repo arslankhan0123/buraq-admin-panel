@@ -182,14 +182,14 @@ class ApiDocs
                     [
                         'title' => 'List forms', 'method' => 'GET', 'path' => 'forms', 'auth' => true, 'permission' => 'forms.view',
                         'description' => 'Active forms the user can fill.', 'params' => [],
-                        'response' => self::ok('Forms fetched.', ['count' => 1, 'forms' => [['id' => 1, 'type' => 'form', 'name' => 'Site visit', 'description' => 'Daily visit report']]]),
+                        'response' => self::ok('Forms fetched.', ['count' => 1, 'forms' => [['id' => 1, 'type' => 'form', 'name' => 'Site visit', 'description' => 'Daily visit report', 'kind' => 'fill']]]),
                         'errors' => [$auth401, $perm('forms.view')],
                     ],
                     [
                         'title' => 'Show form', 'method' => 'GET', 'path' => 'forms/{id}', 'auth' => true, 'permission' => 'forms.view',
                         'description' => 'The form with its inputs. Input types: text, textarea, number, email, date, select, multiselect, checkbox, file. For select and multiselect, options holds the allowed values right now.',
                         'params' => [self::p('id', 'path', 'integer', true, 'Form id.')],
-                        'response' => self::ok('Form fetched.', ['form' => ['id' => 1, 'type' => 'form', 'name' => 'Site visit', 'description' => 'Daily visit report', 'fields' => self::formFields()]]),
+                        'response' => self::ok('Form fetched.', ['form' => ['id' => 1, 'type' => 'form', 'name' => 'Site visit', 'description' => 'Daily visit report', 'kind' => 'fill', 'fields' => self::formFields()]]),
                         'errors' => [$auth401, $perm('forms.view'), $notFound],
                     ],
                     [
@@ -208,27 +208,43 @@ class ApiDocs
             ],
             [
                 'name' => 'Reports',
-                'intro' => 'Reports are built in the admin panel on Users, Companies or Sites. The user needs the "reports.view" permission.',
+                'intro' => 'A report is one of two kinds, shown as "kind" in the list. "fill": a report form the user fills in and submits, exactly like a form. "data": a report that lists records, run with filters. Reports are built in the admin panel. The user needs the "reports.view" permission.',
                 'endpoints' => [
                     [
                         'title' => 'List reports', 'method' => 'GET', 'path' => 'reports', 'auth' => true, 'permission' => 'reports.view',
-                        'description' => 'Active reports.', 'params' => [],
-                        'response' => self::ok('Reports fetched.', ['count' => 1, 'reports' => [['id' => 2, 'type' => 'report', 'name' => 'Sites report', 'description' => null]]]),
+                        'description' => 'Active reports of both kinds. Use kind to decide what to do: "fill" is submitted, "data" is run.', 'params' => [],
+                        'response' => self::ok('Reports fetched.', ['count' => 2, 'reports' => [
+                            ['id' => 2, 'type' => 'report', 'name' => 'Daily site report', 'description' => null, 'kind' => 'fill'],
+                            ['id' => 3, 'type' => 'report', 'name' => 'Sites report', 'description' => null, 'kind' => 'data'],
+                        ]]),
                         'errors' => [$auth401, $perm('reports.view')],
                     ],
                     [
                         'title' => 'Show report', 'method' => 'GET', 'path' => 'reports/{id}', 'auth' => true, 'permission' => 'reports.view',
-                        'description' => 'The report with its filters (fields). Dropdown filters carry their current options.',
+                        'description' => 'The report with its inputs (fields). For a "fill" report these are the inputs to fill in, with the same types as a form (text, textarea, number, email, date, select, multiselect, checkbox, file). For a "data" report they are the filters. Dropdown options are read from the database on every request.',
                         'params' => [self::p('id', 'path', 'integer', true, 'Report id.')],
-                        'response' => self::ok('Report fetched.', ['report' => ['id' => 2, 'type' => 'report', 'name' => 'Sites report', 'description' => null, 'fields' => [
-                            ['key' => 'company', 'label' => 'Company', 'type' => 'select', 'required' => false, 'placeholder' => null, 'help' => null, 'options' => [['value' => '1', 'label' => 'Acme Steel']]],
-                            ['key' => 'name', 'label' => 'Name', 'type' => 'text', 'required' => false, 'placeholder' => null, 'help' => null, 'options' => null],
+                        'response' => self::ok('Report fetched.', ['report' => ['id' => 2, 'type' => 'report', 'name' => 'Daily site report', 'description' => null, 'kind' => 'fill', 'fields' => [
+                            ['key' => 'site', 'label' => 'Site', 'type' => 'select', 'required' => true, 'placeholder' => null, 'help' => null, 'options' => [['value' => '5', 'label' => 'Plant 1'], ['value' => '6', 'label' => 'Plant 2']]],
+                            ['key' => 'notes', 'label' => 'Notes', 'type' => 'textarea', 'required' => false, 'placeholder' => null, 'help' => null, 'options' => null],
+                            ['key' => 'photo', 'label' => 'Photo', 'type' => 'file', 'required' => false, 'placeholder' => null, 'help' => null, 'options' => null],
                         ]]]),
                         'errors' => [$auth401, $perm('reports.view'), $notFound],
                     ],
                     [
+                        'title' => 'Submit report', 'method' => 'POST', 'path' => 'reports/{id}/submissions', 'auth' => true, 'permission' => 'reports.view',
+                        'description' => 'Submits a "fill" report. Same body as "Submit form": name every input data[KEY] with the key from "Show report". Dropdowns take the option value, a multi-select data[KEY][] per value, a checkbox 1 or 0. With a file input use multipart/form-data (jpg, png, gif, webp, pdf, doc, docx, xls, xlsx, csv, txt, zip; up to 10 MB). A "data" report cannot be submitted (422 not_fillable).',
+                        'params' => [
+                            self::p('id', 'path', 'integer', true, 'Report id.'),
+                            self::p('data[KEY]', 'body', 'any', false, 'The answer for each input. Required inputs must be present.'),
+                        ],
+                        'body_type' => 'multipart',
+                        'body' => ['data[site]' => '5', 'data[notes]' => 'Work finished', 'data[photo]' => '@photo.jpg'],
+                        'response' => self::ok('Submitted.', ['submission' => ['id' => 9]]),
+                        'errors' => [$auth401, $perm('reports.view'), $notFound, [422, 'not_fillable', 'The report is a "data" report'], [422, 'validation_failed', 'A required input is empty, a value is not allowed or the file is not allowed; errors lists each "data.KEY"']],
+                    ],
+                    [
                         'title' => 'Run report', 'method' => 'GET', 'path' => 'reports/{id}/run', 'auth' => true, 'permission' => 'reports.view',
-                        'description' => 'Runs the report. Pass each filter as f[KEY]=value (KEY from "Show report"). Empty filters are ignored. Rows hold readable text: a company column shows the company name.',
+                        'description' => 'Runs a "data" report. Pass each filter as f[KEY]=value (KEY from "Show report"). Empty filters are ignored. Rows hold readable text: a company column shows the company name. A "fill" report cannot be run (422 not_runnable).',
                         'params' => [
                             self::p('id', 'path', 'integer', true, 'Report id.'),
                             self::p('f[KEY]', 'query', 'any', false, 'One entry per filter. Required filters must be present.'),
@@ -236,10 +252,10 @@ class ApiDocs
                             self::p('page', 'query', 'integer', false, 'Page number.'),
                         ],
                         'query_example' => 'f[company]=1&per_page=25',
-                        'response' => self::ok('Report generated.', ['count' => 1, 'report' => ['id' => 2, 'name' => 'Sites report'],
+                        'response' => self::ok('Report generated.', ['count' => 1, 'report' => ['id' => 3, 'name' => 'Sites report'],
                             'columns' => [['key' => 'name', 'label' => 'Name'], ['key' => 'company_id', 'label' => 'Company']],
                             'rows' => [['name' => 'Plant 1', 'company_id' => 'Acme Steel']], 'pagination' => self::pagination()]),
-                        'errors' => [$auth401, $perm('reports.view'), $notFound, [422, 'validation_failed', 'A required filter is empty or a value is not allowed']],
+                        'errors' => [$auth401, $perm('reports.view'), $notFound, [422, 'not_runnable', 'The report is a "fill" report'], [422, 'validation_failed', 'A required filter is empty or a value is not allowed']],
                     ],
                 ],
             ],

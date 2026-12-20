@@ -111,7 +111,7 @@ class BuilderTest extends TestCase
             'fields' => [['label' => 'Pick', 'type' => 'select', 'options_source' => 'static', 'options_text' => '']],
         ])->assertSessionHasErrors('fields.0.options_text');
 
-        $this->post(route('admin.reports.store'), ['name' => 'Bad', 'status' => 'active', 'data_source' => 'users', 'columns' => []])
+        $this->post(route('admin.reports.store'), ['name' => 'Bad', 'status' => 'active', 'kind' => 'data', 'data_source' => 'users', 'columns' => []])
             ->assertSessionHasErrors('columns');
         $this->assertSame(0, DynamicForm::count());
     }
@@ -125,7 +125,7 @@ class BuilderTest extends TestCase
         Site::create(['company_id' => $b->id, 'name' => 'Beta Depot', 'status' => 'active']);
 
         $this->actingAs($admin)->post(route('admin.reports.store'), [
-            'name' => 'Sites report', 'status' => 'active', 'data_source' => 'sites',
+            'name' => 'Sites report', 'status' => 'active', 'kind' => 'data', 'data_source' => 'sites',
             'columns' => ['name', 'company_id', 'status'],
             'fields' => [
                 ['label' => 'Company', 'type' => 'select', 'filter_column' => 'company_id', 'filter_operator' => 'eq'],
@@ -257,6 +257,7 @@ class BuilderTest extends TestCase
         foreach (['admin.forms.index', 'admin.forms.create', 'admin.reports.index', 'admin.reports.create'] as $r) {
             $this->get(route($r))->assertOk();
         }
+        $this->get(route('admin.reports.create', ['kind' => 'data']))->assertOk()->assertSee('Report on');
         $this->get(route('admin.forms.edit', $form))->assertOk()->assertSee('Assign to');
         $this->get(route('admin.reports.edit', $report))->assertOk()->assertSee('company_id');
         $this->get(route('admin.forms.submissions', $form))->assertOk();
@@ -361,5 +362,77 @@ class BuilderTest extends TestCase
         ])->assertRedirect();
 
         $this->assertEqualsCanonicalizing(['alpha' => 'B-answer', 'beta' => 'A-answer'], $form->submissions()->first()->data);
+    }
+
+    public function test_report_form_is_built_filled_and_submitted_like_a_form(): void
+    {
+        $admin = $this->admin();
+
+        // Build: no "kind" means a fillable report form.
+        $this->actingAs($admin)->get(route('admin.reports.create'))->assertOk()->assertSee('Build a report form')->assertDontSee('Report on');
+        $this->post(route('admin.reports.store'), [
+            'name' => 'Daily site report', 'status' => 'active',
+            'fields' => [
+                ['label' => 'Site', 'type' => 'select', 'required' => 1, 'options_source' => 'module', 'source_module' => 'sites'],
+                ['label' => 'Notes', 'type' => 'textarea'],
+                ['label' => 'Photo', 'type' => 'file'],
+            ],
+        ])->assertRedirect(route('admin.reports.index'));
+
+        $report = DynamicForm::where('name', 'Daily site report')->firstOrFail();
+        $this->assertFalse($report->isData());
+        $this->assertNull($report->data_source);
+
+        $company = Company::create(['name' => 'Acme', 'status' => 'active']);
+        $site = Site::create(['company_id' => $company->id, 'name' => 'Yard 9', 'status' => 'active']);
+
+        $this->get(route('admin.reports.index'))->assertSee('Report form')->assertSee('Daily site report');
+        $this->get(route('admin.reports.show', $report))->assertOk()->assertSee('Yard 9')->assertSee('Submit');
+
+        $this->post(route('admin.reports.submit', $report), ['data' => []])->assertSessionHasErrors('data.site');
+        $this->post(route('admin.reports.submit', $report), ['data' => ['site' => (string) $site->id, 'notes' => 'All good']])->assertRedirect(route('admin.reports.show', $report));
+        $this->assertSame(1, $report->submissions()->count());
+
+        $sub = $report->submissions()->first();
+        $this->get(route('admin.reports.submissions', $report))->assertOk()->assertSee('Yard 9');
+        $this->get(route('admin.reports.submissions.show', [$report, $sub]))->assertOk()->assertSee('All good');
+        $this->assertStringContainsString('Yard 9', $this->get(route('admin.reports.submissions.export', $report))->streamedContent());
+
+        // A data report cannot be filled in.
+        $data = DynamicForm::create(['type' => 'report', 'name' => 'D', 'data_source' => 'users', 'columns' => ['name'], 'status' => 'active']);
+        $this->post(route('admin.reports.submit', $data), ['data' => []])->assertNotFound();
+
+        // Permissions: view lets people fill it, only "see submissions" opens the answers.
+        $staff = User::factory()->create(['role' => 'staff', 'permissions' => ['reports.view']]);
+        $this->actingAs($staff)->get(route('admin.reports.show', $report))->assertOk();
+        $this->post(route('admin.reports.submit', $report), ['data' => ['site' => (string) $site->id]])->assertRedirect();
+        $this->get(route('admin.reports.submissions', $report))->assertForbidden();
+    }
+
+    public function test_mobile_api_submits_a_report_form_and_keeps_data_reports_separate(): void
+    {
+        $this->seed();
+        $fill = DynamicForm::create(['type' => 'report', 'name' => 'Daily report', 'status' => 'active']);
+        $fill->fields()->create(['key' => 'worker', 'label' => 'Worker', 'type' => 'select', 'required' => true, 'options_source' => 'module', 'source_module' => 'users', 'sort_order' => 0]);
+        $data = DynamicForm::create(['type' => 'report', 'name' => 'Users list', 'data_source' => 'users', 'columns' => ['name'], 'status' => 'active']);
+        $token = $this->postJson('/api/login', ['email' => 'admin@buraq.test', 'password' => 'Admin@12345'])->json('data.token');
+        $h = ['Authorization' => 'Bearer '.$token];
+        $admin = User::where('email', 'admin@buraq.test')->first();
+
+        $kinds = collect($this->getJson('/api/reports', $h)->assertOk()->json('data.reports'))->pluck('kind', 'name');
+        $this->assertSame('fill', $kinds['Daily report']);
+        $this->assertSame('data', $kinds['Users list']);
+
+        $res = $this->getJson("/api/reports/{$fill->id}", $h)->assertOk()->assertJsonPath('data.report.kind', 'fill');
+        $this->assertSame('Worker', $res->json('data.report.fields.0.label'));
+        $this->assertNotEmpty($res->json('data.report.fields.0.options'));
+
+        $this->postJson("/api/reports/{$fill->id}/submissions", ['data' => []], $h)->assertStatus(422)->assertJsonPath('code', 'validation_failed');
+        $this->postJson("/api/reports/{$fill->id}/submissions", ['data' => ['worker' => (string) $admin->id]], $h)->assertCreated()->assertJsonPath('status', 'Success');
+        $this->assertSame(1, $fill->submissions()->count());
+
+        $this->postJson("/api/reports/{$data->id}/submissions", ['data' => []], $h)->assertStatus(422)->assertJsonPath('code', 'not_fillable');
+        $this->getJson("/api/reports/{$fill->id}/run", $h)->assertStatus(422)->assertJsonPath('code', 'not_runnable');
+        $this->getJson("/api/reports/{$data->id}/run", $h)->assertOk();
     }
 }

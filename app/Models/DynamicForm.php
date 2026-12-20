@@ -45,6 +45,12 @@ class DynamicForm extends Model
         return $this->type === self::TYPE_REPORT;
     }
 
+    /** A report that lists data (filters -> table). Otherwise a report is a form people fill in and submit. */
+    public function isData(): bool
+    {
+        return $this->isReport() && $this->data_source !== null;
+    }
+
     public function isActive(): bool
     {
         return $this->status === 'active';

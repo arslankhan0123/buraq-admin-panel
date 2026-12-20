@@ -1,16 +1,17 @@
 @extends('layouts.app')
+@php $module = $item->module(); @endphp
 @section('title', $item->name.' · Answer #'.$submission->id)
 @section('content')
 <div class="page-head">
     <div>
-        <div class="breadcrumb"><a href="{{ route('admin.forms.index') }}">Forms</a> / <a href="{{ route('admin.forms.show', $item) }}">{{ $item->name }}</a> / <a href="{{ route('admin.forms.submissions', $item) }}">Answers</a> / <span>#{{ $submission->id }}</span></div>
+        <div class="breadcrumb"><a href="{{ route('admin.'.$module.'.index') }}">{{ ucfirst($module) }}</a> / <a href="{{ route('admin.'.$module.'.show', $item) }}">{{ $item->name }}</a> / <a href="{{ route('admin.'.$module.'.submissions', $item) }}">Answers</a> / <span>#{{ $submission->id }}</span></div>
         <h1>Answer #{{ $submission->id }}</h1>
         <p>Submitted by {{ $submission->user?->name ?? 'unknown' }} on {{ $submission->created_at->format('d M Y H:i') }}</p>
     </div>
     <div class="flex items-center gap-3 wrap">
-        <a href="{{ route('admin.forms.submissions', $item) }}" class="btn btn-ghost"><x-icon name="arrow-left" /> Back to answers</a>
-        @can('forms.delete')
-        <form method="POST" action="{{ route('admin.forms.submissions.destroy', [$item, $submission]) }}" data-confirm="Delete this answer?">
+        <a href="{{ route('admin.'.$module.'.submissions', $item) }}" class="btn btn-ghost"><x-icon name="arrow-left" /> Back to answers</a>
+        @can($module.'.delete')
+        <form method="POST" action="{{ route('admin.'.$module.'.submissions.destroy', [$item, $submission]) }}" data-confirm="Delete this answer?">
             @csrf @method('DELETE') <button class="btn btn-danger"><x-icon name="trash" /> Delete</button>
         </form>
         @endcan
@@ -25,7 +26,7 @@
                 @if ($f->type === 'file')
                     @if (! empty($value['path']))
                         @php
-                            $fileUrl = route('admin.forms.submissions.file', [$item, $submission, $f->key]);
+                            $fileUrl = route('admin.'.$module.'.submissions.file', [$item, $submission, $f->key]);
                             $ext = strtolower(pathinfo($value['name'] ?? '', PATHINFO_EXTENSION));
                         @endphp
                         @if (in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true))
