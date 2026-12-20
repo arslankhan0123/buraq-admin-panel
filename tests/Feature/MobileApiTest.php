@@ -233,4 +233,14 @@ class MobileApiTest extends TestCase
         $this->withToken($token)->getJson('/api/companies/9999')->assertStatus(404)->assertJsonPath('status', 'Error')->assertJsonPath('code', 'not_found');
         $this->withToken($token)->getJson('/api/nothing-here')->assertStatus(404)->assertJsonPath('status', 'Error');
     }
+
+    public function test_public_api_documentation_page_and_postman_download(): void
+    {
+        $this->get('/api/documentation')->assertOk()
+            ->assertSee('Response format')->assertSee('/api/login', false)->assertSee('/api/forms/{id}/submissions', false)
+            ->assertSee('Run report')->assertSee('Bearer token');
+
+        config(['api_docs.enabled' => false]);
+        $this->get('/api/documentation')->assertNotFound();
+    }
 }

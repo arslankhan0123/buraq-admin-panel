@@ -34,6 +34,7 @@ To make another module available to dropdowns and reports, add it to `App\Suppor
 - **Companies and sites**, no limits.
 - **Live locations** — users post their position from the mobile app, admins/managers see them on a map (`/admin/locations`).
 - **Forms and reports** you build yourself, with dropdowns that read live from your modules.
+- **API documentation page** at `/api/documentation` (endpoints, parameters, curl examples, sample responses, Postman download). Hide it in production with `API_DOCS_ENABLED=false` in `.env`.
 - **Mobile API** — token login, profile, companies, sites, location, forms and reports. See `docs/API.md` and `docs/Buraq-API.postman_collection.json`.
 - **Email** — login details are sent with the SMTP saved under *Settings → Email (SMTP)* (password stored encrypted), or with the mailer from `.env` when none is saved.
 
