@@ -428,7 +428,16 @@ class BuilderController extends Controller
         $item = $this->owned($request, $dynamic)->load('fields');
         abort_unless($submission->dynamic_form_id === $item->id, 404);
 
-        return view('admin.builder.submission', ['item' => $item, 'submission' => $submission->load('user:id,name')]);
+        $siblings = $item->submissions();
+
+        return view('admin.builder.submission', [
+            'item' => $item,
+            'submission' => $submission->load('user:id,name,email,role'),
+            // newer / older answer of the same form, for the previous / next buttons
+            'newerId' => (clone $siblings)->where('id', '>', $submission->id)->min('id'),
+            'olderId' => (clone $siblings)->where('id', '<', $submission->id)->max('id'),
+            'total' => (clone $siblings)->count(),
+        ]);
     }
 
     public function downloadFile(Request $request, DynamicForm $dynamic, DynamicSubmission $submission, string $key)
