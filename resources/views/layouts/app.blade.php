@@ -9,6 +9,8 @@
         $me->can('users.view') ? ['route' => 'admin.users.index', 'match' => 'admin.users.*', 'icon' => 'users', 'label' => 'Users'] : null,
         $me->can('companies.view') ? ['route' => 'admin.companies.index', 'match' => 'admin.companies.*', 'icon' => 'company', 'label' => 'Companies'] : null,
         $me->can('sites.view') ? ['route' => 'admin.sites.index', 'match' => 'admin.sites.*', 'icon' => 'site', 'label' => 'Sites'] : null,
+        $me->can('forms.view') ? ['route' => 'admin.forms.index', 'match' => 'admin.forms.*', 'icon' => 'layers', 'label' => 'Forms'] : null,
+        $me->can('reports.view') ? ['route' => 'admin.reports.index', 'match' => 'admin.reports.*', 'icon' => 'trend', 'label' => 'Reports'] : null,
         $me->can('locations.view') ? ['route' => 'admin.locations.index', 'match' => 'admin.locations.*', 'icon' => 'navigation', 'label' => 'Live locations'] : null,
         ['section' => 'Settings'],
         ['route' => 'admin.settings.profile', 'match' => 'admin.settings.profile*', 'icon' => 'user', 'label' => 'Profile & security'],

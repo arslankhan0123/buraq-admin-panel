@@ -97,16 +97,16 @@ class MobileApiTest extends TestCase
         Site::create(['company_id' => $company->id, 'name' => 'Acme Plant', 'status' => 'active']);
         $token = $this->login();
 
-        $this->withToken($token)->getJson('/api/companies')->assertOk()->assertJsonCount(2, 'data');
+        $this->withToken($token)->getJson('/api/companies')->assertOk()->assertJsonPath('status', 'Success')->assertJsonPath('data.count', 2)->assertJsonCount(2, 'data.companies');
         $this->withToken($token)->getJson('/api/companies?search=steel')
-            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Acme Steel')->assertJsonPath('data.0.sites_count', 1);
-        $this->withToken($token)->getJson("/api/companies/{$company->id}")->assertOk()->assertJsonPath('data.sites.0.name', 'Acme Plant');
+            ->assertJsonCount(1, 'data.companies')->assertJsonPath('data.companies.0.name', 'Acme Steel')->assertJsonPath('data.companies.0.sites_count', 1);
+        $this->withToken($token)->getJson("/api/companies/{$company->id}")->assertOk()->assertJsonPath('data.company.sites.0.name', 'Acme Plant');
         $this->withToken($token)->getJson('/api/companies/999')->assertStatus(404);
 
         $this->withToken($token)->getJson('/api/sites')
-            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.company.name', 'Acme Steel');
-        $this->withToken($token)->getJson('/api/sites?search=plant')->assertJsonCount(1, 'data');
-        $this->withToken($token)->getJson('/api/sites?search=zzz')->assertJsonCount(0, 'data');
+            ->assertOk()->assertJsonCount(1, 'data.sites')->assertJsonPath('data.sites.0.company.name', 'Acme Steel');
+        $this->withToken($token)->getJson('/api/sites?search=plant')->assertJsonCount(1, 'data.sites');
+        $this->withToken($token)->getJson('/api/sites?search=zzz')->assertJsonCount(0, 'data.sites');
         $this->withToken($token)->getJson('/api/sites/999')->assertStatus(404);
     }
 
@@ -116,10 +116,10 @@ class MobileApiTest extends TestCase
         $this->makeUser('omar@buraq.test');
         $token = $this->login();
 
-        $this->withToken($token)->getJson('/api/profile')->assertOk()->assertJsonPath('data.name', 'Sara');
+        $this->withToken($token)->getJson('/api/profile')->assertOk()->assertJsonPath('data.user.name', 'Sara');
 
         $this->withToken($token)->putJson('/api/profile', ['name' => 'Sara Khan', 'phone' => '+92 300 1234567'])
-            ->assertOk()->assertJsonPath('data.name', 'Sara Khan')->assertJsonPath('data.phone', '+92 300 1234567');
+            ->assertOk()->assertJsonPath('data.user.name', 'Sara Khan')->assertJsonPath('data.user.phone', '+92 300 1234567');
 
         $this->withToken($token)->putJson('/api/profile', ['email' => 'omar@buraq.test'])
             ->assertStatus(422)->assertJsonValidationErrors('email');
@@ -160,7 +160,7 @@ class MobileApiTest extends TestCase
         $token = $this->login();
 
         $this->withToken($token)->postJson('/api/location', ['latitude' => 31.5204, 'longitude' => 74.3587, 'accuracy' => 12.5, 'speed' => 3, 'battery' => 80])
-            ->assertCreated()->assertJsonPath('data.latitude', 31.5204);
+            ->assertCreated()->assertJsonPath('data.location.latitude', 31.5204);
         $this->withToken($token)->postJson('/api/location', ['latitude' => 95, 'longitude' => 74])->assertStatus(422)->assertJsonValidationErrors('latitude');
         $this->withToken($token)->postJson('/api/location', ['longitude' => 74])->assertStatus(422);
 
@@ -172,7 +172,7 @@ class MobileApiTest extends TestCase
         $this->assertSame(3, UserLocation::where('user_id', $sara->id)->count());
 
         // "latest" is by device time, not by insert order
-        $this->withToken($token)->getJson('/api/location/latest')->assertOk()->assertJsonPath('data.latitude', 31.5204);
+        $this->withToken($token)->getJson('/api/location/latest')->assertOk()->assertJsonPath('data.location.latitude', 31.5204);
     }
 
     public function test_admin_panel_shows_live_locations(): void
@@ -215,5 +215,22 @@ class MobileApiTest extends TestCase
 
         $this->post(route('login.attempt'), ['email' => 'manager@buraq.test', 'password' => 'user-pass-123']);
         $this->get(route('admin.locations.index'))->assertOk();
+    }
+
+    public function test_every_response_uses_status_message_data(): void
+    {
+        $token = $this->login($this->makeUser()->email);
+
+        $this->withToken($token)->getJson('/api/companies')->assertJsonStructure(['status', 'message', 'data' => ['count', 'companies', 'pagination']])->assertJsonPath('status', 'Success');
+        $this->withToken($token)->getJson('/api/profile')->assertJsonStructure(['status', 'message', 'data' => ['user']]);
+        $this->withToken($token)->postJson('/api/logout')->assertOk()->assertJsonPath('status', 'Success')->assertJsonStructure(['status', 'message', 'data']);
+
+        // Errors share one shape too.
+        $this->getJson('/api/companies')->assertStatus(401)->assertJsonPath('status', 'Error')->assertJsonPath('code', 'unauthenticated');
+        $this->postJson('/api/login', ['email' => 'nope'])->assertStatus(422)->assertJsonPath('status', 'Error')->assertJsonPath('code', 'validation_failed')->assertJsonStructure(['status', 'message', 'errors' => ['email']]);
+        $this->makeUser('b@buraq.test');
+        $token = $this->login('b@buraq.test');
+        $this->withToken($token)->getJson('/api/companies/9999')->assertStatus(404)->assertJsonPath('status', 'Error')->assertJsonPath('code', 'not_found');
+        $this->withToken($token)->getJson('/api/nothing-here')->assertStatus(404)->assertJsonPath('status', 'Error');
     }
 }

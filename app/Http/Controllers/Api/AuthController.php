@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\UserResource;
 use App\Models\ApiToken;
 use App\Models\User;
+use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -47,14 +48,11 @@ class AuthController extends Controller
         [$token, $plain] = ApiToken::issue($user, $data['device_name'] ?? 'mobile');
         $user->forceFill(['last_login_at' => now()])->save();
 
-        return response()->json([
-            'message' => 'Signed in.',
-            'data' => [
-                'token' => $plain,
-                'token_type' => 'Bearer',
-                'expires_at' => $token->expires_at?->toIso8601String(),
-                'user' => new UserResource($user),
-            ],
+        return ApiResponse::success('Signed in.', [
+            'token' => $plain,
+            'token_type' => 'Bearer',
+            'expires_at' => $token->expires_at?->toIso8601String(),
+            'user' => (new UserResource($user))->resolve(),
         ]);
     }
 
@@ -69,11 +67,11 @@ class AuthController extends Controller
             $current->delete();
         }
 
-        return response()->json(['message' => 'Signed out.']);
+        return ApiResponse::success('Signed out.');
     }
 
     protected function error(string $message, string $code, int $status): JsonResponse
     {
-        return response()->json(['message' => $message, 'code' => $code], $status);
+        return ApiResponse::error($message, $code, $status);
     }
 }

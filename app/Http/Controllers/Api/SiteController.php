@@ -6,12 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\SiteResource;
 use App\Models\Site;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use App\Support\ApiResponse;
+use Illuminate\Http\JsonResponse;
 
 class SiteController extends Controller
 {
     /** GET /api/sites?search=&company_id=&status=&per_page= */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): JsonResponse
     {
         $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
@@ -34,12 +35,12 @@ class SiteController extends Controller
             ->paginate($request->integer('per_page', 20))
             ->withQueryString();
 
-        return SiteResource::collection($sites);
+        return ApiResponse::list('Sites fetched.', 'sites', SiteResource::collection($sites->getCollection())->resolve(), $sites);
     }
 
     /** GET /api/sites/{id} */
-    public function show(int $id): SiteResource
+    public function show(int $id): JsonResponse
     {
-        return new SiteResource(Site::with('company:id,name')->findOrFail($id));
+        return ApiResponse::success('Site fetched.', ['site' => (new SiteResource(Site::with('company:id,name')->findOrFail($id)))->resolve()]);
     }
 }

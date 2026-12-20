@@ -39,6 +39,6 @@ class AuthenticateApiToken
 
     protected function deny(string $message, string $code, int $status): JsonResponse
     {
-        return response()->json(['message' => $message, 'code' => $code], $status);
+        return \App\Support\ApiResponse::error($message, $code, $status);
     }
 }

@@ -1,0 +1,503 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\DynamicField;
+use App\Models\DynamicForm;
+use App\Models\DynamicSubmission;
+use App\Support\Builder\ReportRunner;
+use App\Support\Builder\Sources;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * One controller for both builders. The routes pass the type ("form" or "report").
+ */
+class BuilderController extends Controller
+{
+    public function __construct(protected ReportRunner $runner) {}
+
+    protected function type(Request $request): string
+    {
+        return $request->route()->defaults['type'];
+    }
+
+    protected function owned(Request $request, DynamicForm $dynamic): DynamicForm
+    {
+        abort_unless($dynamic->type === $this->type($request), 404);
+
+        return $dynamic;
+    }
+
+    // ───────────── list ─────────────
+
+    public function index(Request $request): View
+    {
+        $type = $this->type($request);
+
+        $items = DynamicForm::where('type', $type)
+            ->withCount(['fields', 'submissions'])
+            ->when($request->filled('q'), fn ($q) => $q->where('name', 'like', '%'.$request->string('q').'%'))
+            ->latest()->paginate(12)->withQueryString();
+
+        return view('admin.builder.index', compact('type', 'items'));
+    }
+
+    // ───────────── build / edit ─────────────
+
+    public function create(Request $request): View
+    {
+        $type = $this->type($request);
+
+        return view('admin.builder.form', [
+            'type' => $type,
+            'item' => new DynamicForm(['type' => $type, 'status' => 'active']),
+            'fields' => old('fields', []),
+            'columns' => old('columns', []),
+            'catalog' => Sources::catalog(),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $item = DB::transaction(fn () => $this->save($request, new DynamicForm(['type' => $this->type($request), 'created_by' => Auth::id()])));
+
+        return redirect()->route('admin.'.$item->module().'.index')->with('success', ucfirst($item->type).' saved.');
+    }
+
+    public function edit(Request $request, DynamicForm $dynamic): View
+    {
+        $item = $this->owned($request, $dynamic)->load('fields');
+
+        $fields = old('fields', $item->fields->map(fn (DynamicField $f) => [
+            'id' => $f->id, 'label' => $f->label, 'type' => $f->type, 'required' => $f->required ? 1 : 0,
+            'placeholder' => $f->placeholder, 'help' => $f->help, 'options_source' => $f->options_source,
+            'options_text' => collect($f->options ?? [])->map(fn ($o) => $o['value'] === $o['label'] ? $o['label'] : $o['value'].'|'.$o['label'])->implode("\n"),
+            'source_module' => $f->source_module, 'only_active' => $f->only_active ? 1 : 0,
+            'filter_column' => $f->filter_column, 'filter_operator' => $f->filter_operator,
+        ])->all());
+
+        return view('admin.builder.form', [
+            'type' => $item->type, 'item' => $item, 'fields' => $fields,
+            'columns' => old('columns', $item->columns ?? []), 'catalog' => Sources::catalog(),
+        ]);
+    }
+
+    public function update(Request $request, DynamicForm $dynamic): RedirectResponse
+    {
+        $item = DB::transaction(fn () => $this->save($request, $this->owned($request, $dynamic)));
+
+        return redirect()->route('admin.'.$item->module().'.index')->with('success', ucfirst($item->type).' updated.');
+    }
+
+    public function destroy(Request $request, DynamicForm $dynamic): RedirectResponse
+    {
+        $this->owned($request, $dynamic)->delete();
+
+        return back()->with('success', 'Deleted.');
+    }
+
+    /** Validates the builder form and saves the definition and its fields. */
+    protected function save(Request $request, DynamicForm $item): DynamicForm
+    {
+        $isReport = $item->type === DynamicForm::TYPE_REPORT;
+        $types = array_keys($isReport ? DynamicField::REPORT_TYPES : DynamicField::FORM_TYPES);
+
+        $rules = [
+            'name' => ['required', 'string', 'max:150'],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'status' => ['required', Rule::in(['active', 'inactive'])],
+            'fields' => [$isReport ? 'nullable' : 'required', 'array', 'max:60'],
+            'fields.*.label' => ['required', 'string', 'max:120'],
+            'fields.*.id' => ['nullable', 'integer'],
+            'fields.*.type' => ['required', Rule::in($types)],
+            'fields.*.required' => ['nullable', 'boolean'],
+            'fields.*.placeholder' => ['nullable', 'string', 'max:190'],
+            'fields.*.help' => ['nullable', 'string', 'max:190'],
+            'fields.*.options_source' => ['nullable', Rule::in(['static', 'module'])],
+            'fields.*.options_text' => ['nullable', 'string', 'max:5000'],
+            'fields.*.source_module' => ['nullable', Rule::in(Sources::keys())],
+            'fields.*.only_active' => ['nullable', 'boolean'],
+            'fields.*.filter_column' => ['nullable', 'string', 'max:60'],
+            'fields.*.filter_operator' => ['nullable', 'string', 'max:10'],
+        ];
+        if ($isReport) {
+            $rules['data_source'] = ['required', Rule::in(Sources::keys())];
+            $rules['columns'] = ['required', 'array', 'min:1'];
+            $rules['columns.*'] = ['string'];
+        }
+
+        $data = $request->validate($rules);
+
+        $errors = [];
+        $source = $isReport ? $data['data_source'] : null;
+        $sourceColumns = $source ? Sources::columns($source) : [];
+        $rows = [];
+        $usedKeys = [];
+
+        foreach (array_values($data['fields'] ?? []) as $i => $f) {
+            $row = [
+                'label' => trim($f['label']),
+                'type' => $f['type'],
+                'required' => (bool) ($f['required'] ?? false),
+                'placeholder' => $f['placeholder'] ?? null,
+                'help' => $f['help'] ?? null,
+                'options_source' => 'static',
+                'options' => null,
+                'source_module' => null,
+                'only_active' => (bool) ($f['only_active'] ?? true),
+                'filter_column' => null,
+                'filter_operator' => null,
+                'sort_order' => $i,
+            ];
+
+            // The key follows the label ("Select City" -> select_city). If another input of this
+            // form already has it, a number is added at the end (select_city_2).
+            $key = Str::limit(Str::slug($f['label'], '_') ?: 'field', 50, '');
+            $base = $key;
+            for ($n = 2; in_array($key, $usedKeys, true); $n++) {
+                $key = "{$base}_{$n}";
+            }
+            $usedKeys[] = $key;
+            $row['key'] = $key;
+            $row['_id'] = isset($f['id']) ? (int) $f['id'] : null;
+
+            if ($isReport) {
+                $col = $f['filter_column'] ?? null;
+                if (! isset($sourceColumns[$col])) {
+                    $errors["fields.$i.filter_column"] = 'Choose which column this filter applies to.';
+                } else {
+                    $allowed = Sources::TYPE_OPERATORS[$sourceColumns[$col]['type']];
+                    $op = in_array($f['filter_operator'] ?? null, $allowed, true) ? $f['filter_operator'] : $allowed[0];
+                    $row['filter_column'] = $col;
+                    $row['filter_operator'] = $op;
+                }
+            }
+
+            if ($row['type'] === 'select' || $row['type'] === 'multiselect') {
+                $row = $this->fillChoices($row, $f, $sourceColumns, $i, $errors);
+            }
+
+            $rows[] = $row;
+        }
+
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        $item->fill([
+            'name' => $data['name'],
+            'description' => $data['description'] ?? null,
+            'status' => $data['status'],
+            'data_source' => $source,
+            'columns' => $isReport ? array_values(array_intersect(array_keys($sourceColumns), $data['columns'])) : null,
+        ])->save();
+
+        $this->syncFields($item, $rows);
+
+        return $item;
+    }
+
+    /**
+     * Saves the inputs in place (so each keeps its id) and, when a key changed because the label
+     * changed, renames that key inside the answers already collected, so old answers stay attached.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     */
+    protected function syncFields(DynamicForm $item, array $rows): void
+    {
+        $existing = $item->fields()->get()->keyBy('id');
+        $keep = [];
+        $renames = []; // old key => new key
+        $oldKeys = [];
+
+        // Park every key first so that two inputs can swap or shift keys without a clash.
+        foreach ($existing as $field) {
+            $oldKeys[$field->id] = $field->key;
+            $field->forceFill(['key' => '~'.$field->id])->saveQuietly();
+        }
+
+        foreach ($rows as $row) {
+            $id = $row['_id'];
+            unset($row['_id']);
+
+            if ($id && $existing->has($id)) {
+                $existing[$id]->update($row);
+                $keep[] = $id;
+                if ($oldKeys[$id] !== $row['key']) {
+                    $renames[$oldKeys[$id]] = $row['key'];
+                }
+            } else {
+                $keep[] = $item->fields()->create($row)->id;
+            }
+        }
+
+        // Inputs removed from the form: their old answers must not leak into a new input with the same key.
+        foreach ($existing as $id => $field) {
+            if (! in_array($id, $keep, true)) {
+                $renames[$oldKeys[$id]] = '_removed_'.$oldKeys[$id];
+                $field->delete();
+            }
+        }
+
+        if ($renames && ! $item->isReport()) {
+            $item->submissions()->lazyById(200)->each(function (DynamicSubmission $s) use ($renames) {
+                $new = [];
+                foreach ((array) $s->data as $k => $v) {
+                    $new[$renames[$k] ?? $k] = $v;
+                }
+                if ($new !== $s->data) {
+                    $s->forceFill(['data' => $new])->saveQuietly();
+                }
+            });
+        }
+    }
+
+    /** Works out where a dropdown gets its options from. */
+    protected function fillChoices(array $row, array $f, array $sourceColumns, int $i, array &$errors): array
+    {
+        $col = $sourceColumns[$row['filter_column']] ?? null;
+        $source = $f['options_source'] ?? 'static';
+        $options = $this->parseOptions($f['options_text'] ?? '');
+
+        // A report filter on a relation or enum column can use that column's own options.
+        if ($col && $source === 'static' && ! $options) {
+            if ($col['type'] === 'relation') {
+                $source = 'module';
+                $f['source_module'] = $col['source'];
+            } elseif ($col['type'] === 'enum') {
+                $options = collect($col['options'])->map(fn ($label, $value) => ['value' => (string) $value, 'label' => $label])->values()->all();
+            }
+        }
+
+        if ($source === 'module') {
+            if (! Sources::exists($f['source_module'] ?? null)) {
+                $errors["fields.$i.source_module"] = 'Choose which module the dropdown reads from.';
+            }
+            $row['options_source'] = 'module';
+            $row['source_module'] = $f['source_module'] ?? null;
+        } else {
+            if (count($options) < 1) {
+                $errors["fields.$i.options_text"] = 'Add at least one option (one per line).';
+            }
+            $row['options'] = $options;
+        }
+
+        return $row;
+    }
+
+    /**
+     * One option per line, either "Label" or "value|Label".
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    protected function parseOptions(string $text): array
+    {
+        $out = [];
+        foreach (preg_split('/\R/', $text) as $line) {
+            $line = trim($line);
+            if ($line === '') {
+                continue;
+            }
+            [$value, $label] = str_contains($line, '|') ? array_map('trim', explode('|', $line, 2)) : [$line, $line];
+            if ($value !== '' && $label !== '' && ! isset($out[$value])) {
+                $out[$value] = ['value' => Str::limit($value, 100, ''), 'label' => Str::limit($label, 150, '')];
+            }
+        }
+
+        return array_slice(array_values($out), 0, 200);
+    }
+
+    // ───────────── fill a form ─────────────
+
+    public function show(Request $request, DynamicForm $dynamic): View
+    {
+        $item = $this->owned($request, $dynamic)->load('fields');
+        abort_unless($item->isActive() || Auth::user()->can($item->module().'.edit'), 404);
+
+        if ($item->isReport()) {
+            return $this->run($request, $item);
+        }
+
+        return view('admin.builder.fill', ['item' => $item]);
+    }
+
+    public function submit(Request $request, DynamicForm $dynamic): RedirectResponse
+    {
+        $item = $this->owned($request, $dynamic)->load('fields');
+        abort_unless($item->isActive(), 404);
+
+        $clean = $this->validateSubmission($item, $this->answers($request));
+
+        $item->submissions()->create(['user_id' => Auth::id(), 'data' => $clean]);
+
+        return redirect()->route('admin.forms.show', $item)->with('success', 'Submitted. Thank you!');
+    }
+
+    /** The answers of a request: text inputs and uploaded files together. */
+    public function answers(Request $request): array
+    {
+        return array_replace((array) $request->input('data', []), (array) $request->file('data', []));
+    }
+
+    /**
+     * Validates one answer set against the form (shared with the mobile API).
+     *
+     * @return array<string, mixed>
+     */
+    public function validateSubmission(DynamicForm $form, array $input): array
+    {
+        $rules = [];
+        foreach ($form->fields as $field) {
+            $rules["data.{$field->key}"] = $field->rules();
+            if ($field->type === 'multiselect') {
+                $rules["data.{$field->key}.*"] = $field->itemRules();
+            }
+        }
+
+        $validator = Validator::make(['data' => $input], $rules);
+        $validator->setAttributeNames($form->fields->mapWithKeys(fn ($f) => ["data.{$f->key}" => $f->label])->all());
+        $validator->validate();
+
+        return $form->fields->mapWithKeys(function ($f) use ($input, $form) {
+            $value = $input[$f->key] ?? null;
+
+            if ($f->type === 'file') {
+                // Stored privately; only people who can see submissions can download it.
+                return [$f->key => $value instanceof UploadedFile ? [
+                    'path' => $value->store("dynamic/{$form->id}"),
+                    'name' => Str::limit($value->getClientOriginalName(), 150, ''),
+                    'size' => $value->getSize(),
+                ] : null];
+            }
+
+            return [$f->key => $f->clean($value)];
+        })->all();
+    }
+
+    // ───────────── submissions ─────────────
+
+    public function submissions(Request $request, DynamicForm $dynamic): View
+    {
+        $item = $this->owned($request, $dynamic)->load('fields');
+
+        $submissions = $item->submissions()->with('user:id,name')->latest()->paginate(20)->withQueryString();
+
+        return view('admin.builder.submissions', compact('item', 'submissions'));
+    }
+
+    public function exportSubmissions(Request $request, DynamicForm $dynamic): StreamedResponse
+    {
+        $item = $this->owned($request, $dynamic)->load('fields');
+
+        return $this->csv($item->name.'-submissions', function ($out) use ($item) {
+            fputcsv($out, array_merge(['Submitted at', 'Submitted by'], $item->fields->pluck('label')->all()));
+            $item->submissions()->with('user:id,name')->latest()->lazy(500)->each(function ($s) use ($out, $item) {
+                fputcsv($out, array_merge(
+                    [$s->created_at->format('Y-m-d H:i'), $s->user?->name],
+                    $item->fields->map(fn ($f) => $f->display($s->data[$f->key] ?? null))->all(),
+                ));
+            });
+        });
+    }
+
+    public function showSubmission(Request $request, DynamicForm $dynamic, DynamicSubmission $submission): View
+    {
+        $item = $this->owned($request, $dynamic)->load('fields');
+        abort_unless($submission->dynamic_form_id === $item->id, 404);
+
+        return view('admin.builder.submission', ['item' => $item, 'submission' => $submission->load('user:id,name')]);
+    }
+
+    public function downloadFile(Request $request, DynamicForm $dynamic, DynamicSubmission $submission, string $key)
+    {
+        $this->owned($request, $dynamic)->load('fields');
+        abort_unless($submission->dynamic_form_id === $dynamic->id, 404);
+        abort_unless($dynamic->fields->contains(fn ($f) => $f->key === $key && $f->type === 'file'), 404);
+
+        $file = $submission->data[$key] ?? null;
+        abort_unless(is_array($file) && str_starts_with($file['path'] ?? '', "dynamic/{$dynamic->id}/") && Storage::exists($file['path']), 404);
+
+        $name = $file['name'] ?? basename($file['path']);
+
+        // ?inline=1 opens images and PDFs in the browser; anything else is always downloaded.
+        if ($request->boolean('inline') && in_array(Storage::mimeType($file['path']), ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'], true)) {
+            return Storage::response($file['path'], $name, ['X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'"]);
+        }
+
+        return Storage::download($file['path'], $name);
+    }
+
+    public function destroySubmission(Request $request, DynamicForm $dynamic, DynamicSubmission $submission): RedirectResponse
+    {
+        $this->owned($request, $dynamic);
+        abort_unless($submission->dynamic_form_id === $dynamic->id, 404);
+        $submission->delete();
+
+        return back()->with('success', 'Submission deleted.');
+    }
+
+    // ───────────── run a report ─────────────
+
+    protected function run(Request $request, DynamicForm $report): View
+    {
+        $input = (array) $request->query('f', []);
+        $validator = $this->runner->validate($report, $input);
+        $ranked = $request->hasAny(['f', 'run']);
+        $columns = $this->runner->columns($report);
+        $rows = null;
+
+        // Show results straight away, unless a required filter is still empty.
+        $needsInput = $report->fields->contains(fn ($f) => $f->required) && ! $ranked;
+        if (! $needsInput && ! $validator->fails()) {
+            $page = $this->runner->query($report, $input)->paginate(25)->withQueryString();
+            $lookups = $this->runner->lookups($columns);
+            $rows = $page->through(fn ($m) => $this->runner->row($m, $columns, $lookups));
+        }
+
+        return view('admin.builder.run', [
+            'item' => $report, 'columns' => $columns, 'rows' => $rows, 'input' => $input,
+            'errors' => $ranked ? $validator->errors() : new \Illuminate\Support\MessageBag,
+        ]);
+    }
+
+    public function export(Request $request, DynamicForm $dynamic): StreamedResponse
+    {
+        $report = $this->owned($request, $dynamic)->load('fields');
+        $input = (array) $request->query('f', []);
+        $this->runner->validate($report, $input)->validate();
+
+        $columns = $this->runner->columns($report);
+        $lookups = $this->runner->lookups($columns);
+
+        return $this->csv($report->name, function ($out) use ($report, $input, $columns, $lookups) {
+            fputcsv($out, collect($columns)->pluck('label')->all());
+            $this->runner->query($report, $input)->limit(50000)->lazy(500)->each(
+                fn ($m) => fputcsv($out, $this->runner->row($m, $columns, $lookups))
+            );
+        });
+    }
+
+    protected function csv(string $name, callable $write): StreamedResponse
+    {
+        $file = Str::slug($name) ?: 'export';
+
+        return response()->streamDownload(function () use ($write) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF"); // so Excel reads UTF-8
+            $write($out);
+            fclose($out);
+        }, $file.'-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+}

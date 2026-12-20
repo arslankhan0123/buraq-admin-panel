@@ -10,18 +10,31 @@ One company, **one database**. Manage users, companies and sites, follow live lo
 | `admin` (created by the seeder) | Everything, always |
 | `manager` / `staff` | Only what an admin ticks in **Users → Add/Edit user → Permissions** |
 
-Permissions are per module and action: Users, Companies, Sites (view / add / edit / delete), Live locations (view) and Settings (email SMTP). Granting any action also grants *view* of that module. Choosing a role pre-fills a sensible starting set.
+Permissions are per module and action: Users, Companies, Sites (view / add / edit / delete), Live locations (view) and Forms and Reports (see below) and Settings (email SMTP). Granting any action also grants *view* of that module. Choosing a role pre-fills a sensible starting set.
 
 A manager/staff user with **no permissions cannot sign in to the admin panel** — they can still sign in to the mobile app (API). Permissions are checked on every request, so revoking one takes effect immediately. Only admins can create or edit admin accounts, and nobody can grant a permission they do not have themselves.
 
 There is **no register route** — an admin (or a user allowed to add users) creates every account; login details are emailed.
+
+## Dynamic forms and reports
+
+**Forms** (sidebar → Forms → Build form): add inputs (text, long text, number, email, date, dropdown, multi-select, checkbox, file / image upload), mark them required, reorder them. People fill the form in the panel or in the mobile app; answers are kept under *Answers* and can be downloaded as CSV.
+
+**Reports** (sidebar → Reports → Build report): pick what to report on (Users, Companies or Sites), tick the columns to show and add filters. Anyone with the permission opens the report, picks the filters and gets a table plus a CSV download.
+
+Uploaded files (max 10 MB; images, PDF, Office files, csv, txt, zip) are stored privately in `storage/app/private/dynamic/` and can only be downloaded from the Answers page by users with the *See submissions* permission. If uploads fail, raise `upload_max_filesize` and `post_max_size` in `php.ini` (PHP defaults to 2 MB).
+
+**Dropdown options** come from either a list you type (`Label` or `value|Label`, one per line) or an **existing module**. Module dropdowns are read from the database every time the form is shown, so a user, company or site added tomorrow appears by itself. Only active records are listed unless you untick *Only active records*; old answers keep showing the record's current name.
+
+To make another module available to dropdowns and reports, add it to `App\Support\Builder\Sources::definitions()`.
 
 ## Key features
 
 - **Users** with roles, per-module permissions and active / inactive status; the last active admin cannot be removed or demoted.
 - **Companies and sites**, no limits.
 - **Live locations** — users post their position from the mobile app, admins/managers see them on a map (`/admin/locations`).
-- **Mobile API** — token login, profile, companies, sites, location. See `docs/API.md` and `docs/Buraq-API.postman_collection.json`.
+- **Forms and reports** you build yourself, with dropdowns that read live from your modules.
+- **Mobile API** — token login, profile, companies, sites, location, forms and reports. See `docs/API.md` and `docs/Buraq-API.postman_collection.json`.
 - **Email** — login details are sent with the SMTP saved under *Settings → Email (SMTP)* (password stored encrypted), or with the mailer from `.env` when none is saved.
 
 ## Setup

@@ -1,0 +1,48 @@
+{{-- One input of a form, or one filter of a report. Expects $field, $name (input name) and $value. --}}
+@php
+    $id = 'in_'.$field->key;
+    $err = $errors->first(str_replace(['[', ']'], ['.', ''], $name));
+@endphp
+<div class="field {{ $field->type === 'textarea' ? 'span-2' : '' }}">
+    @if ($field->type === 'checkbox')
+        <label class="checkbox" style="margin-top:26px">
+            <input type="hidden" name="{{ $name }}" value="0">
+            <input type="checkbox" name="{{ $name }}" value="1" @checked($value) > {{ $field->label }}@if ($field->required) <span style="color:var(--pink)">*</span>@endif
+        </label>
+    @else
+        <label for="{{ $id }}">{{ $field->label }} @if ($field->required)<span style="color:var(--pink)">*</span>@endif</label>
+        @switch($field->type)
+            @case('textarea')
+                <textarea id="{{ $id }}" name="{{ $name }}" class="textarea" placeholder="{{ $field->placeholder }}">{{ $value }}</textarea>
+                @break
+            @case('select')
+                @php $choices = $field->choices(); @endphp
+                <select id="{{ $id }}" name="{{ $name }}" class="select">
+                    <option value="">{{ $field->required ? 'Select…' : ($field->placeholder ?: 'Any / none') }}</option>
+                    @foreach ($choices as $v => $l)
+                        <option value="{{ $v }}" @selected((string) $value === (string) $v)>{{ $l }}</option>
+                    @endforeach
+                </select>
+                @if (! $choices)<span class="hint">No options available yet.</span>@endif
+                @break
+            @case('multiselect')
+                @php $chosen = array_map('strval', (array) $value); $choices = $field->choices(); @endphp
+                <select id="{{ $id }}" name="{{ $name }}[]" class="select" multiple size="{{ min(6, max(3, count($choices))) }}">
+                    @foreach ($choices as $v => $l)
+                        <option value="{{ $v }}" @selected(in_array((string) $v, $chosen, true))>{{ $l }}</option>
+                    @endforeach
+                </select>
+                <span class="hint">Hold Ctrl (or ⌘) to pick more than one.</span>
+                @break
+            @case('file')
+                <input id="{{ $id }}" name="{{ $name }}" type="file" class="input" accept=".{{ str_replace(',', ',.', \App\Models\DynamicField::FILE_TYPES) }}">
+                <span class="hint">Max {{ \App\Models\DynamicField::FILE_MAX_KB / 1024 }} MB. jpg, png, pdf, doc, xls, csv, txt, zip.</span>
+                @break
+            @default
+                <input id="{{ $id }}" name="{{ $name }}" type="{{ $field->type === 'email' ? 'email' : $field->type }}" class="input"
+                       value="{{ $value }}" placeholder="{{ $field->placeholder }}" @if ($field->type === 'number') step="any" @endif>
+        @endswitch
+    @endif
+    @if ($field->help)<span class="hint">{{ $field->help }}</span>@endif
+    @if ($err)<span class="error">{{ $err }}</span>@endif
+</div>

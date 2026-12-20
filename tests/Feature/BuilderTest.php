@@ -1,0 +1,365 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Company;
+use App\Models\DynamicForm;
+use App\Models\Site;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class BuilderTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function admin(): User
+    {
+        $this->seed();
+
+        return User::where('email', 'admin@buraq.test')->firstOrFail();
+    }
+
+    protected function makeForm(array $fieldOverrides = []): DynamicForm
+    {
+        $form = DynamicForm::create(['type' => 'form', 'name' => 'Visit form', 'status' => 'active']);
+        $form->fields()->create(array_merge([
+            'key' => 'assignee', 'label' => 'Assign to', 'type' => 'select', 'required' => true,
+            'options_source' => 'module', 'source_module' => 'users', 'only_active' => true, 'sort_order' => 0,
+        ], $fieldOverrides));
+        $form->fields()->create(['key' => 'note', 'label' => 'Note', 'type' => 'text', 'sort_order' => 1]);
+
+        return $form->load('fields');
+    }
+
+    public function test_module_dropdown_shows_users_added_later_without_editing_the_form(): void
+    {
+        $admin = $this->admin();
+        $form = $this->makeForm();
+
+        $this->actingAs($admin)->get(route('admin.forms.show', $form))->assertOk()->assertSee($admin->name)->assertDontSee('Newcomer Nadia');
+
+        User::factory()->create(['name' => 'Newcomer Nadia', 'status' => 'active']);
+        User::factory()->create(['name' => 'Sleeping Sam', 'status' => 'inactive']);
+
+        $this->get(route('admin.forms.show', $form))->assertSee('Newcomer Nadia')->assertDontSee('Sleeping Sam');
+    }
+
+    public function test_form_submission_is_validated_and_stored(): void
+    {
+        $admin = $this->admin();
+        $form = $this->makeForm();
+        $other = User::factory()->create(['status' => 'active']);
+
+        $this->actingAs($admin)->post(route('admin.forms.submit', $form), ['data' => []])->assertSessionHasErrors('data.assignee');
+        $this->post(route('admin.forms.submit', $form), ['data' => ['assignee' => '999999']])->assertSessionHasErrors('data.assignee');
+        $this->assertSame(0, $form->submissions()->count());
+
+        $this->post(route('admin.forms.submit', $form), ['data' => ['assignee' => (string) $other->id, 'note' => 'ok']])->assertRedirect();
+        $this->assertSame(1, $form->submissions()->count());
+
+        $this->get(route('admin.forms.submissions', $form))->assertOk()->assertSee($other->name);
+        $this->assertStringContainsString($other->name, $this->get(route('admin.forms.submissions.export', $form))->assertOk()->streamedContent());
+    }
+
+    public function test_answers_show_the_current_name_of_the_picked_record(): void
+    {
+        $admin = $this->admin();
+        $form = $this->makeForm();
+        $user = User::factory()->create(['name' => 'Old Name', 'status' => 'active']);
+        $form->submissions()->create(['user_id' => $admin->id, 'data' => ['assignee' => (string) $user->id]]);
+
+        $user->update(['name' => 'Renamed Person', 'status' => 'inactive']);
+
+        $this->actingAs($admin)->get(route('admin.forms.submissions', $form))->assertSee('Renamed Person');
+    }
+
+    public function test_building_a_form_with_static_and_module_dropdowns(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->post(route('admin.forms.store'), [
+            'name' => 'Inspection', 'status' => 'active',
+            'fields' => [
+                ['label' => 'Company', 'type' => 'select', 'required' => 1, 'options_source' => 'module', 'source_module' => 'companies', 'only_active' => 1],
+                ['label' => 'Result', 'type' => 'select', 'options_source' => 'static', 'options_text' => "Pass\nfail|Failed"],
+                ['label' => 'Result', 'type' => 'text'],
+            ],
+        ])->assertRedirect(route('admin.forms.index'));
+
+        $form = DynamicForm::with('fields')->firstOrFail();
+        $this->assertSame(['company', 'result', 'result_2'], $form->fields->pluck('key')->all());
+        $this->assertSame([['value' => 'Pass', 'label' => 'Pass'], ['value' => 'fail', 'label' => 'Failed']], $form->fields[1]->options);
+
+        // Editing with the same label keeps the key.
+        $id = $form->fields[0]->id;
+        $this->put(route('admin.forms.update', $form), [
+            'name' => 'Inspection v2', 'status' => 'active',
+            'fields' => [['id' => $id, 'label' => 'Company', 'type' => 'select', 'options_source' => 'module', 'source_module' => 'companies']],
+        ])->assertRedirect();
+        $this->assertSame(['company'], $form->fresh()->fields->pluck('key')->all());
+    }
+
+    public function test_builder_rejects_a_dropdown_without_options_and_a_report_without_columns(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->post(route('admin.forms.store'), [
+            'name' => 'Bad', 'status' => 'active',
+            'fields' => [['label' => 'Pick', 'type' => 'select', 'options_source' => 'static', 'options_text' => '']],
+        ])->assertSessionHasErrors('fields.0.options_text');
+
+        $this->post(route('admin.reports.store'), ['name' => 'Bad', 'status' => 'active', 'data_source' => 'users', 'columns' => []])
+            ->assertSessionHasErrors('columns');
+        $this->assertSame(0, DynamicForm::count());
+    }
+
+    public function test_report_filters_with_live_dropdown_and_csv_export(): void
+    {
+        $admin = $this->admin();
+        $a = Company::create(['name' => 'Alpha Co', 'status' => 'active']);
+        $b = Company::create(['name' => 'Beta Co', 'status' => 'active']);
+        Site::create(['company_id' => $a->id, 'name' => 'Alpha Yard', 'status' => 'active']);
+        Site::create(['company_id' => $b->id, 'name' => 'Beta Depot', 'status' => 'active']);
+
+        $this->actingAs($admin)->post(route('admin.reports.store'), [
+            'name' => 'Sites report', 'status' => 'active', 'data_source' => 'sites',
+            'columns' => ['name', 'company_id', 'status'],
+            'fields' => [
+                ['label' => 'Company', 'type' => 'select', 'filter_column' => 'company_id', 'filter_operator' => 'eq'],
+                ['label' => 'Name', 'type' => 'text', 'filter_column' => 'name', 'filter_operator' => 'like'],
+            ],
+        ])->assertRedirect(route('admin.reports.index'));
+
+        $report = DynamicForm::where('type', 'report')->firstOrFail();
+        $this->assertSame('companies', $report->fields[0]->source_module);
+
+        $this->get(route('admin.reports.show', $report))->assertSee('Alpha Yard')->assertSee('Beta Depot');
+        $this->get(route('admin.reports.show', ['dynamic' => $report, 'f' => ['company' => $a->id]]))
+            ->assertSee('Alpha Yard')->assertDontSee('Beta Depot');
+        $this->get(route('admin.reports.show', ['dynamic' => $report, 'f' => ['name' => 'depot']]))
+            ->assertSee('Beta Depot')->assertDontSee('Alpha Yard');
+
+        // A company added later appears in the filter dropdown by itself.
+        Company::create(['name' => 'Gamma Co', 'status' => 'active']);
+        $this->get(route('admin.reports.show', $report))->assertSee('Gamma Co');
+
+        $csv = $this->get(route('admin.reports.export', ['dynamic' => $report, 'f' => ['company' => $b->id]]));
+        $csv->assertOk()->assertDownload();
+        $content = $csv->streamedContent();
+        $this->assertStringContainsString('Beta Depot', $content);
+        $this->assertStringContainsString('Beta Co', $content); // company shown by name, not id
+        $this->assertStringNotContainsString('Alpha Yard', $content);
+
+        $this->get(route('admin.reports.show', ['dynamic' => $report, 'f' => ['company' => '99999']]))->assertSee('is invalid');
+    }
+
+    public function test_required_report_filter_blocks_the_run_until_filled(): void
+    {
+        $admin = $this->admin();
+        $report = DynamicForm::create(['type' => 'report', 'name' => 'Users', 'data_source' => 'users', 'columns' => ['name', 'email'], 'status' => 'active']);
+        $report->fields()->create(['key' => 'role', 'label' => 'Role', 'type' => 'select', 'required' => true, 'filter_column' => 'role', 'filter_operator' => 'eq',
+            'options' => [['value' => 'staff', 'label' => 'Staff']], 'sort_order' => 0]);
+
+        $this->actingAs($admin)->get(route('admin.reports.show', $report))->assertSee('Fill in the filters')->assertDontSee($admin->email);
+        $this->get(route('admin.reports.show', ['dynamic' => $report, 'f' => ['role' => 'staff']]))->assertDontSee($admin->email);
+        $this->get(route('admin.reports.show', ['dynamic' => $report, 'f' => ['role' => '']]))->assertSee('required');
+    }
+
+    public function test_permissions_control_the_builders(): void
+    {
+        $this->seed();
+        $form = $this->makeForm();
+        $staff = User::factory()->create(['role' => 'staff', 'permissions' => ['forms.view']]);
+
+        $this->actingAs($staff)->get(route('admin.forms.index'))->assertOk();
+        $this->get(route('admin.forms.show', $form))->assertOk();
+        $this->get(route('admin.forms.create'))->assertForbidden();
+        $this->get(route('admin.forms.edit', $form))->assertForbidden();
+        $this->get(route('admin.forms.submissions', $form))->assertForbidden();
+        $this->get(route('admin.reports.index'))->assertForbidden();
+        $this->delete(route('admin.forms.destroy', $form))->assertForbidden();
+
+        // Inactive forms are hidden from people who cannot edit.
+        $form->update(['status' => 'inactive']);
+        $this->get(route('admin.forms.show', $form))->assertNotFound();
+        $this->post(route('admin.forms.submit', $form), ['data' => []])->assertNotFound();
+    }
+
+    public function test_a_report_cannot_be_opened_through_the_forms_routes(): void
+    {
+        $admin = $this->admin();
+        $report = DynamicForm::create(['type' => 'report', 'name' => 'R', 'data_source' => 'users', 'columns' => ['name'], 'status' => 'active']);
+
+        $this->actingAs($admin)->get(route('admin.forms.show', $report))->assertNotFound();
+        $this->get(route('admin.forms.edit', $report))->assertNotFound();
+    }
+
+    public function test_deleting_a_form_removes_its_fields_and_submissions(): void
+    {
+        $admin = $this->admin();
+        $form = $this->makeForm();
+        $form->submissions()->create(['user_id' => $admin->id, 'data' => ['note' => 'x']]);
+
+        $this->actingAs($admin)->delete(route('admin.forms.destroy', $form))->assertRedirect();
+        $this->assertDatabaseCount('dynamic_fields', 0);
+        $this->assertDatabaseCount('dynamic_submissions', 0);
+    }
+
+    public function test_mobile_api_lists_forms_with_live_options_and_accepts_submissions(): void
+    {
+        $this->seed();
+        $form = $this->makeForm();
+        $staff = User::factory()->create(['role' => 'staff', 'permissions' => ['forms.view'], 'password' => 'pass-12345']);
+        $token = $this->postJson('/api/login', ['email' => $staff->email, 'password' => 'pass-12345', 'device_name' => 'test'])->json('data.token');
+        $h = ['Authorization' => 'Bearer '.$token];
+
+        $this->getJson('/api/forms', $h)->assertOk()->assertJsonPath('data.forms.0.name', 'Visit form')->assertJsonPath('data.count', 1);
+
+        $before = collect($this->getJson("/api/forms/{$form->id}", $h)->assertOk()->json('data.form.fields.0.options'))->pluck('label');
+        User::factory()->create(['name' => 'Brand New Person', 'status' => 'active']);
+        $after = collect($this->getJson("/api/forms/{$form->id}", $h)->json('data.form.fields.0.options'))->pluck('label');
+        $this->assertFalse($before->contains('Brand New Person'));
+        $this->assertTrue($after->contains('Brand New Person'));
+
+        $this->postJson("/api/forms/{$form->id}/submissions", ['data' => []], $h)->assertStatus(422);
+        $id = (string) $staff->id;
+        $this->postJson("/api/forms/{$form->id}/submissions", ['data' => ['assignee' => $id]], $h)->assertCreated();
+        $this->assertSame(1, $form->submissions()->count());
+
+        // No reports permission.
+        $this->getJson('/api/reports', $h)->assertForbidden();
+    }
+
+    public function test_mobile_api_runs_a_report(): void
+    {
+        $this->seed();
+        $report = DynamicForm::create(['type' => 'report', 'name' => 'Users', 'data_source' => 'users', 'columns' => ['name', 'role'], 'status' => 'active']);
+        $report->fields()->create(['key' => 'role', 'label' => 'Role', 'type' => 'select', 'filter_column' => 'role', 'filter_operator' => 'eq',
+            'options' => [['value' => 'staff', 'label' => 'Staff'], ['value' => 'admin', 'label' => 'Admin']], 'sort_order' => 0]);
+        $token = $this->postJson('/api/login', ['email' => 'admin@buraq.test', 'password' => 'Admin@12345'])->json('data.token');
+
+        $res = $this->getJson("/api/reports/{$report->id}/run?f[role]=admin", ['Authorization' => 'Bearer '.$token])->assertOk();
+        $res->assertJsonPath('data.rows.0.role', 'Admin')->assertJsonPath('data.count', 1)->assertJsonPath('data.report.name', 'Users')->assertJsonPath('data.pagination.total', 1);
+        $this->getJson("/api/reports/{$report->id}/run?f[role]=bogus", ['Authorization' => 'Bearer '.$token])->assertStatus(422);
+    }
+
+    public function test_builder_pages_render(): void
+    {
+        $admin = $this->admin();
+        $form = $this->makeForm();
+        $report = DynamicForm::create(['type' => 'report', 'name' => 'R', 'data_source' => 'sites', 'columns' => ['name'], 'status' => 'active']);
+        $report->fields()->create(['key' => 'company', 'label' => 'Company', 'type' => 'select', 'filter_column' => 'company_id', 'filter_operator' => 'eq', 'options_source' => 'module', 'source_module' => 'companies', 'sort_order' => 0]);
+
+        $this->actingAs($admin);
+        foreach (['admin.forms.index', 'admin.forms.create', 'admin.reports.index', 'admin.reports.create'] as $r) {
+            $this->get(route($r))->assertOk();
+        }
+        $this->get(route('admin.forms.edit', $form))->assertOk()->assertSee('Assign to');
+        $this->get(route('admin.reports.edit', $report))->assertOk()->assertSee('company_id');
+        $this->get(route('admin.forms.submissions', $form))->assertOk();
+    }
+
+    public function test_file_upload_input_stores_privately_and_downloads_for_authorised_users(): void
+    {
+        Storage::fake('local');
+        $admin = $this->admin();
+        $form = DynamicForm::create(['type' => 'form', 'name' => 'Docs', 'status' => 'active']);
+        $form->fields()->create(['key' => 'cnic', 'label' => 'CNIC copy', 'type' => 'file', 'required' => true, 'sort_order' => 0]);
+
+        $this->actingAs($admin)->get(route('admin.forms.show', $form))->assertOk()->assertSee('type="file"', false)->assertSee('multipart/form-data', false);
+
+        // required, wrong type, too big
+        $this->post(route('admin.forms.submit', $form), ['data' => []])->assertSessionHasErrors('data.cnic');
+        $this->post(route('admin.forms.submit', $form), ['data' => ['cnic' => UploadedFile::fake()->create('run.php', 10)]])->assertSessionHasErrors('data.cnic');
+        $this->post(route('admin.forms.submit', $form), ['data' => ['cnic' => UploadedFile::fake()->create('big.pdf', 20000)]])->assertSessionHasErrors('data.cnic');
+        $this->assertSame(0, $form->submissions()->count());
+
+        $this->post(route('admin.forms.submit', $form), ['data' => ['cnic' => UploadedFile::fake()->create('scan.pdf', 50, 'application/pdf')]])->assertRedirect();
+        $sub = $form->submissions()->firstOrFail();
+        $path = $sub->data['cnic']['path'];
+        $this->assertSame('scan.pdf', $sub->data['cnic']['name']);
+        Storage::disk('local')->assertExists($path);
+
+        $this->get(route('admin.forms.submissions', $form))->assertSee('scan.pdf');
+        $this->get(route('admin.forms.submissions.file', [$form, $sub, 'cnic']))->assertOk()->assertDownload('scan.pdf');
+        $this->get(route('admin.forms.submissions.file', [$form, $sub, 'nope']))->assertNotFound();
+
+        // Detail page, with the file opened inline for images/PDFs.
+        $this->get(route('admin.forms.submissions.show', [$form, $sub]))->assertOk()->assertSee('scan.pdf')->assertSee('CNIC copy')->assertSee('inline=1', false);
+        $this->get(route('admin.forms.submissions.file', [$form, $sub, 'cnic']).'?inline=1')->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        // Users without the "see submissions" permission cannot download it.
+        $staff = User::factory()->create(['role' => 'staff', 'permissions' => ['forms.view']]);
+        $this->actingAs($staff)->get(route('admin.forms.submissions.file', [$form, $sub, 'cnic']))->assertForbidden();
+        $this->get(route('admin.forms.submissions.show', [$form, $sub]))->assertForbidden();
+
+        // Deleting the answer removes the file; deleting the form removes the rest.
+        $this->actingAs($admin)->delete(route('admin.forms.submissions.destroy', [$form, $sub]))->assertRedirect();
+        Storage::disk('local')->assertMissing($path);
+    }
+
+    public function test_mobile_api_accepts_a_file_upload(): void
+    {
+        Storage::fake('local');
+        $this->seed();
+        $form = DynamicForm::create(['type' => 'form', 'name' => 'Docs', 'status' => 'active']);
+        $form->fields()->create(['key' => 'photo', 'label' => 'Photo', 'type' => 'file', 'sort_order' => 0]);
+        $token = $this->postJson('/api/login', ['email' => 'admin@buraq.test', 'password' => 'Admin@12345'])->json('data.token');
+
+        $this->post("/api/forms/{$form->id}/submissions", ['data' => ['photo' => UploadedFile::fake()->image('site.jpg')]],
+            ['Authorization' => 'Bearer '.$token, 'Accept' => 'application/json'])->assertCreated();
+        $this->assertSame('site.jpg', $form->submissions()->first()->data['photo']['name']);
+    }
+
+    public function test_key_follows_the_label_stays_unique_and_old_answers_follow_the_rename(): void
+    {
+        $admin = $this->admin();
+        $form = DynamicForm::create(['type' => 'form', 'name' => 'F', 'status' => 'active']);
+        $city = $form->fields()->create(['key' => 'select_city', 'label' => 'Select City', 'type' => 'text', 'sort_order' => 0]);
+        $site = $form->fields()->create(['key' => 'select_site', 'label' => 'Select Site', 'type' => 'text', 'sort_order' => 1]);
+        $gone = $form->fields()->create(['key' => 'old', 'label' => 'Old', 'type' => 'text', 'sort_order' => 2]);
+        $form->submissions()->create(['user_id' => $admin->id, 'data' => ['select_city' => 'Lahore', 'select_site' => 'Yard', 'old' => 'x']]);
+
+        $this->actingAs($admin)->put(route('admin.forms.update', $form), [
+            'name' => 'F', 'status' => 'active',
+            'fields' => [
+                // label renamed -> new key
+                ['id' => $city->id, 'label' => 'City name', 'type' => 'text'],
+                // same label as the first? no, but a brand-new input with an already used label gets a suffix
+                ['id' => $site->id, 'label' => 'Select Site', 'type' => 'text'],
+                ['label' => 'Select Site', 'type' => 'text'],
+                ['label' => 'Old', 'type' => 'text'],
+            ],
+        ])->assertRedirect();
+
+        $form->refresh();
+        $this->assertSame(['city_name', 'select_site', 'select_site_2', 'old'], $form->fields->pluck('key')->all());
+        $this->assertSame($site->id, $form->fields[1]->id); // edited in place
+        $this->assertDatabaseMissing('dynamic_fields', ['id' => $gone->id]);
+
+        $data = $form->submissions()->first()->data;
+        $this->assertSame('Lahore', $data['city_name']);   // answer followed the rename
+        $this->assertSame('Yard', $data['select_site']);
+        $this->assertArrayNotHasKey('select_city', $data);
+        $this->assertArrayNotHasKey('old', $data);           // the new "Old" input does not inherit the removed one's answer
+    }
+
+    public function test_inputs_can_swap_labels_without_a_key_clash(): void
+    {
+        $admin = $this->admin();
+        $form = DynamicForm::create(['type' => 'form', 'name' => 'F', 'status' => 'active']);
+        $a = $form->fields()->create(['key' => 'alpha', 'label' => 'Alpha', 'type' => 'text', 'sort_order' => 0]);
+        $b = $form->fields()->create(['key' => 'beta', 'label' => 'Beta', 'type' => 'text', 'sort_order' => 1]);
+        $form->submissions()->create(['user_id' => $admin->id, 'data' => ['alpha' => 'A-answer', 'beta' => 'B-answer']]);
+
+        $this->actingAs($admin)->put(route('admin.forms.update', $form), [
+            'name' => 'F', 'status' => 'active',
+            'fields' => [['id' => $a->id, 'label' => 'Beta', 'type' => 'text'], ['id' => $b->id, 'label' => 'Alpha', 'type' => 'text']],
+        ])->assertRedirect();
+
+        $this->assertEqualsCanonicalizing(['alpha' => 'B-answer', 'beta' => 'A-answer'], $form->submissions()->first()->data);
+    }
+}

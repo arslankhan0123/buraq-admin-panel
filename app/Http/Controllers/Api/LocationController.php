@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\LocationResource;
 use App\Models\UserLocation;
+use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -37,10 +38,7 @@ class LocationController extends Controller
 
         $location = UserLocation::create($this->attributes($data, $request->user()->id));
 
-        return response()->json([
-            'message' => 'Location saved.',
-            'data' => new LocationResource($location),
-        ], 201);
+        return ApiResponse::success('Location saved.', ['location' => (new LocationResource($location))->resolve()], 201);
     }
 
     /** POST /api/location/batch  { "locations": [ {...}, {...} ] } for points queued while offline. */
@@ -59,7 +57,7 @@ class LocationController extends Controller
 
         DB::transaction(fn () => UserLocation::insert($rows));
 
-        return response()->json(['message' => 'Locations saved.', 'data' => ['saved' => count($rows)]], 201);
+        return ApiResponse::success('Locations saved.', ['saved' => count($rows)], 201);
     }
 
     /** GET /api/location/latest  (the signed-in user's last known position) */
@@ -68,7 +66,7 @@ class LocationController extends Controller
         $location = UserLocation::where('user_id', $request->user()->id)
             ->orderByDesc('recorded_at')->orderByDesc('id')->first();
 
-        return response()->json(['data' => $location ? new LocationResource($location) : null]);
+        return ApiResponse::success($location ? 'Latest location fetched.' : 'No location saved yet.', ['location' => $location ? (new LocationResource($location))->resolve() : null]);
     }
 
     /** @param  array<string, mixed>  $data */
