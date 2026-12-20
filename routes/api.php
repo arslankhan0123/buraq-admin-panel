@@ -11,6 +11,10 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::name('api.')->group(function () {
+    // Public documentation of this API
+    Route::get('documentation', [Api\DocsController::class, 'index'])->name('docs');
+    Route::get('documentation/postman', [Api\DocsController::class, 'postman'])->name('docs.postman');
+
     Route::post('login', [Api\AuthController::class, 'login'])->middleware('throttle:20,1')->name('login');
 
     Route::middleware(['api.token', 'throttle:120,1'])->group(function () {

@@ -1,0 +1,297 @@
+<?php
+
+namespace App\Support;
+
+/** The content of the public page /api/documentation. Edit here when an endpoint changes. */
+class ApiDocs
+{
+    protected static function ok(string $message, array $data): array
+    {
+        return ['status' => 'Success', 'message' => $message, 'data' => $data ?: new \stdClass];
+    }
+
+    protected static function p(string $name, string $in, string $type, bool $required, string $description): array
+    {
+        return compact('name', 'in', 'type', 'required', 'description');
+    }
+
+    protected static function user(): array
+    {
+        return ['id' => 3, 'name' => 'Sara Khan', 'email' => 'sara@example.com', 'phone' => '+92 300 1234567', 'role' => 'staff',
+            'role_label' => 'Staff', 'status' => 'active', 'last_login_at' => '2026-12-20T07:02:11+05:00', 'created_at' => '2026-12-01T10:00:00+05:00'];
+    }
+
+    protected static function site(): array
+    {
+        return ['id' => 5, 'company_id' => 1, 'company' => ['id' => 1, 'name' => 'Acme Steel'], 'name' => 'Plant 1', 'code' => 'P1', 'address' => 'Kot Lakhpat',
+            'city' => 'Lahore', 'contact_person' => 'Ali', 'contact_phone' => '+92 300 0000000', 'status' => 'active', 'created_at' => '2026-12-01T10:00:00+05:00'];
+    }
+
+    protected static function company(): array
+    {
+        return ['id' => 1, 'name' => 'Acme Steel', 'email' => 'info@acme.com', 'phone' => null, 'registration_no' => 'NTN-123', 'address' => null,
+            'city' => 'Lahore', 'country' => 'Pakistan', 'status' => 'active', 'sites_count' => 1, 'created_at' => '2026-12-01T10:00:00+05:00'];
+    }
+
+    protected static function location(): array
+    {
+        return ['id' => 42, 'latitude' => 31.5204, 'longitude' => 74.3587, 'accuracy' => 8.5, 'speed' => 0, 'heading' => null, 'battery' => 80, 'recorded_at' => '2026-12-20T07:02:11+05:00'];
+    }
+
+    protected static function pagination(int $total = 1): array
+    {
+        return ['current_page' => 1, 'last_page' => 1, 'per_page' => 20, 'total' => $total];
+    }
+
+    protected static function formFields(): array
+    {
+        return [
+            ['key' => 'city', 'label' => 'City', 'type' => 'select', 'required' => false, 'placeholder' => null, 'help' => null,
+                'options' => [['value' => 'Lahore', 'label' => 'Lahore'], ['value' => 'Karachi', 'label' => 'Karachi']]],
+            ['key' => 'site', 'label' => 'Site', 'type' => 'select', 'required' => false, 'placeholder' => null, 'help' => null,
+                'options' => [['value' => '2', 'label' => 'Echo Jarvis'], ['value' => '1', 'label' => 'Yuri Keith']]],
+            ['key' => 'image', 'label' => 'Image', 'type' => 'file', 'required' => true, 'placeholder' => null, 'help' => null, 'options' => null],
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    public static function groups(): array
+    {
+        $auth401 = [401, 'unauthenticated', 'Token missing, wrong or expired'];
+        $inactive = [403, 'user_inactive', 'The account is inactive'];
+        $perm = fn (string $p) => [403, 'forbidden', "The user does not have the \"$p\" permission"];
+        $notFound = [404, 'not_found', 'No record with this id'];
+
+        return [
+            [
+                'name' => 'Authentication',
+                'intro' => 'Sign in once, keep the token, and send it on every other request.',
+                'endpoints' => [
+                    [
+                        'title' => 'Login', 'method' => 'POST', 'path' => 'login', 'auth' => false,
+                        'description' => 'Checks the email and password of any active user and returns a Bearer token (valid 90 days). Five wrong attempts in a row lock that email for a minute.',
+                        'params' => [
+                            self::p('email', 'body', 'string', true, 'Login email.'),
+                            self::p('password', 'body', 'string', true, 'Password.'),
+                            self::p('device_name', 'body', 'string', false, 'Shown in the token list, for example "Pixel 8".'),
+                        ],
+                        'body' => ['email' => 'sara@example.com', 'password' => 'secret-password', 'device_name' => 'Pixel 8'],
+                        'response' => self::ok('Signed in.', ['token' => '12|Xk3...', 'token_type' => 'Bearer', 'expires_at' => '2027-03-20T07:02:11+05:00', 'user' => self::user()]),
+                        'errors' => [[401, 'invalid_credentials', 'Wrong email or password'], $inactive, [422, 'validation_failed', 'Email or password missing'], [429, 'too_many_attempts', 'Too many wrong attempts']],
+                    ],
+                    [
+                        'title' => 'Logout', 'method' => 'POST', 'path' => 'logout', 'auth' => true,
+                        'description' => 'Revokes the token used for this request. Send all_devices=true to revoke every token of the user.',
+                        'params' => [self::p('all_devices', 'body', 'boolean', false, 'Sign out of every device.')],
+                        'body' => ['all_devices' => false],
+                        'response' => self::ok('Signed out.', []),
+                        'errors' => [$auth401],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'Profile',
+                'intro' => 'The signed-in user.',
+                'endpoints' => [
+                    [
+                        'title' => 'Get profile', 'method' => 'GET', 'path' => 'profile', 'auth' => true,
+                        'description' => 'Details of the signed-in user.', 'params' => [],
+                        'response' => self::ok('Profile fetched.', ['user' => self::user()]),
+                        'errors' => [$auth401, $inactive],
+                    ],
+                    [
+                        'title' => 'Update profile', 'method' => 'PUT', 'path' => 'profile', 'auth' => true,
+                        'description' => 'Send only what changes. The email is the login, so it must be unique.',
+                        'params' => [
+                            self::p('name', 'body', 'string', false, 'Full name.'),
+                            self::p('email', 'body', 'string', false, 'New login email.'),
+                            self::p('phone', 'body', 'string', false, 'Phone number (null to clear).'),
+                        ],
+                        'body' => ['name' => 'Sara Khan', 'phone' => '+92 300 1234567'],
+                        'response' => self::ok('Profile updated.', ['user' => self::user()]),
+                        'errors' => [$auth401, [422, 'validation_failed', 'Invalid or already used email']],
+                    ],
+                    [
+                        'title' => 'Change password', 'method' => 'PUT', 'path' => 'profile/password', 'auth' => true,
+                        'description' => 'Changes the password and signs out every other device (the current one stays signed in).',
+                        'params' => [
+                            self::p('current_password', 'body', 'string', true, 'Existing password.'),
+                            self::p('password', 'body', 'string', true, 'New password, at least 8 characters.'),
+                            self::p('password_confirmation', 'body', 'string', true, 'Same as password.'),
+                        ],
+                        'body' => ['current_password' => 'old-password', 'password' => 'new-password-1', 'password_confirmation' => 'new-password-1'],
+                        'response' => self::ok('Password changed. Other devices were signed out.', []),
+                        'errors' => [$auth401, [422, 'validation_failed', 'Current password wrong or new password too weak']],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'Companies',
+                'intro' => 'Read only.',
+                'endpoints' => [
+                    [
+                        'title' => 'List companies', 'method' => 'GET', 'path' => 'companies', 'auth' => true,
+                        'description' => 'Companies in alphabetical order, with how many sites each has.',
+                        'params' => [
+                            self::p('search', 'query', 'string', false, 'Matches name, email or city.'),
+                            self::p('status', 'query', 'string', false, 'active or inactive.'),
+                            self::p('per_page', 'query', 'integer', false, '1 to 100, default 20.'),
+                            self::p('page', 'query', 'integer', false, 'Page number.'),
+                        ],
+                        'response' => self::ok('Companies fetched.', ['count' => 1, 'companies' => [self::company()], 'pagination' => self::pagination()]),
+                        'errors' => [$auth401, $inactive],
+                    ],
+                    [
+                        'title' => 'Show company', 'method' => 'GET', 'path' => 'companies/{id}', 'auth' => true,
+                        'description' => 'One company with its sites.',
+                        'params' => [self::p('id', 'path', 'integer', true, 'Company id.')],
+                        'response' => self::ok('Company fetched.', ['company' => self::company() + ['sites' => [self::site()]]]),
+                        'errors' => [$auth401, $notFound],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'Sites',
+                'intro' => 'Read only.',
+                'endpoints' => [
+                    [
+                        'title' => 'List sites', 'method' => 'GET', 'path' => 'sites', 'auth' => true,
+                        'description' => 'Sites with their company.',
+                        'params' => [
+                            self::p('search', 'query', 'string', false, 'Matches name, code or city.'),
+                            self::p('company_id', 'query', 'integer', false, 'Only sites of this company.'),
+                            self::p('status', 'query', 'string', false, 'active or inactive.'),
+                            self::p('per_page', 'query', 'integer', false, '1 to 100, default 20.'),
+                            self::p('page', 'query', 'integer', false, 'Page number.'),
+                        ],
+                        'response' => self::ok('Sites fetched.', ['count' => 1, 'sites' => [self::site()], 'pagination' => self::pagination()]),
+                        'errors' => [$auth401, $inactive],
+                    ],
+                    [
+                        'title' => 'Show site', 'method' => 'GET', 'path' => 'sites/{id}', 'auth' => true,
+                        'description' => 'One site.', 'params' => [self::p('id', 'path', 'integer', true, 'Site id.')],
+                        'response' => self::ok('Site fetched.', ['site' => self::site()]),
+                        'errors' => [$auth401, $notFound],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'Forms',
+                'intro' => 'Forms are built in the admin panel. Dropdown options are read from the database on every request, so a user, company or site added later shows up without changing the form. The user needs the "forms.view" permission.',
+                'endpoints' => [
+                    [
+                        'title' => 'List forms', 'method' => 'GET', 'path' => 'forms', 'auth' => true, 'permission' => 'forms.view',
+                        'description' => 'Active forms the user can fill.', 'params' => [],
+                        'response' => self::ok('Forms fetched.', ['count' => 1, 'forms' => [['id' => 1, 'type' => 'form', 'name' => 'Site visit', 'description' => 'Daily visit report']]]),
+                        'errors' => [$auth401, $perm('forms.view')],
+                    ],
+                    [
+                        'title' => 'Show form', 'method' => 'GET', 'path' => 'forms/{id}', 'auth' => true, 'permission' => 'forms.view',
+                        'description' => 'The form with its inputs. Input types: text, textarea, number, email, date, select, multiselect, checkbox, file. For select and multiselect, options holds the allowed values right now.',
+                        'params' => [self::p('id', 'path', 'integer', true, 'Form id.')],
+                        'response' => self::ok('Form fetched.', ['form' => ['id' => 1, 'type' => 'form', 'name' => 'Site visit', 'description' => 'Daily visit report', 'fields' => self::formFields()]]),
+                        'errors' => [$auth401, $perm('forms.view'), $notFound],
+                    ],
+                    [
+                        'title' => 'Submit form', 'method' => 'POST', 'path' => 'forms/{id}/submissions', 'auth' => true, 'permission' => 'forms.view',
+                        'description' => 'Sends one set of answers. Name every input data[KEY] with the key from "Show form". A dropdown takes the option value, a multi-select takes data[KEY][] once per value, a checkbox takes 1 or 0. If the form has a file input, send the request as multipart/form-data (do not set a JSON Content-Type); files can be jpg, png, gif, webp, pdf, doc, docx, xls, xlsx, csv, txt or zip, up to 10 MB. Without a file input you may also send JSON.',
+                        'params' => [
+                            self::p('id', 'path', 'integer', true, 'Form id.'),
+                            self::p('data[KEY]', 'body', 'any', false, 'The answer for each input. Required inputs must be present.'),
+                        ],
+                        'body_type' => 'multipart',
+                        'body' => ['data[city]' => 'Lahore', 'data[site]' => '2', 'data[image]' => '@photo.jpg'],
+                        'response' => self::ok('Submitted.', ['submission' => ['id' => 7]]),
+                        'errors' => [$auth401, $perm('forms.view'), $notFound, [422, 'validation_failed', 'A required input is empty, a value is not an allowed option, or the file is not allowed; errors lists each "data.KEY"']],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'Reports',
+                'intro' => 'Reports are built in the admin panel on Users, Companies or Sites. The user needs the "reports.view" permission.',
+                'endpoints' => [
+                    [
+                        'title' => 'List reports', 'method' => 'GET', 'path' => 'reports', 'auth' => true, 'permission' => 'reports.view',
+                        'description' => 'Active reports.', 'params' => [],
+                        'response' => self::ok('Reports fetched.', ['count' => 1, 'reports' => [['id' => 2, 'type' => 'report', 'name' => 'Sites report', 'description' => null]]]),
+                        'errors' => [$auth401, $perm('reports.view')],
+                    ],
+                    [
+                        'title' => 'Show report', 'method' => 'GET', 'path' => 'reports/{id}', 'auth' => true, 'permission' => 'reports.view',
+                        'description' => 'The report with its filters (fields). Dropdown filters carry their current options.',
+                        'params' => [self::p('id', 'path', 'integer', true, 'Report id.')],
+                        'response' => self::ok('Report fetched.', ['report' => ['id' => 2, 'type' => 'report', 'name' => 'Sites report', 'description' => null, 'fields' => [
+                            ['key' => 'company', 'label' => 'Company', 'type' => 'select', 'required' => false, 'placeholder' => null, 'help' => null, 'options' => [['value' => '1', 'label' => 'Acme Steel']]],
+                            ['key' => 'name', 'label' => 'Name', 'type' => 'text', 'required' => false, 'placeholder' => null, 'help' => null, 'options' => null],
+                        ]]]),
+                        'errors' => [$auth401, $perm('reports.view'), $notFound],
+                    ],
+                    [
+                        'title' => 'Run report', 'method' => 'GET', 'path' => 'reports/{id}/run', 'auth' => true, 'permission' => 'reports.view',
+                        'description' => 'Runs the report. Pass each filter as f[KEY]=value (KEY from "Show report"). Empty filters are ignored. Rows hold readable text: a company column shows the company name.',
+                        'params' => [
+                            self::p('id', 'path', 'integer', true, 'Report id.'),
+                            self::p('f[KEY]', 'query', 'any', false, 'One entry per filter. Required filters must be present.'),
+                            self::p('per_page', 'query', 'integer', false, '1 to 100, default 25.'),
+                            self::p('page', 'query', 'integer', false, 'Page number.'),
+                        ],
+                        'query_example' => 'f[company]=1&per_page=25',
+                        'response' => self::ok('Report generated.', ['count' => 1, 'report' => ['id' => 2, 'name' => 'Sites report'],
+                            'columns' => [['key' => 'name', 'label' => 'Name'], ['key' => 'company_id', 'label' => 'Company']],
+                            'rows' => [['name' => 'Plant 1', 'company_id' => 'Acme Steel']], 'pagination' => self::pagination()]),
+                        'errors' => [$auth401, $perm('reports.view'), $notFound, [422, 'validation_failed', 'A required filter is empty or a value is not allowed']],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'Live location',
+                'intro' => 'The app posts the position; the admin panel shows it on the map (online = a ping in the last 5 minutes).',
+                'endpoints' => [
+                    [
+                        'title' => 'Send location', 'method' => 'POST', 'path' => 'location', 'auth' => true,
+                        'description' => 'Saves one position of the signed-in user.',
+                        'params' => [
+                            self::p('latitude', 'body', 'number', true, '-90 to 90.'),
+                            self::p('longitude', 'body', 'number', true, '-180 to 180.'),
+                            self::p('accuracy', 'body', 'number', false, 'Metres.'),
+                            self::p('speed', 'body', 'number', false, 'Metres per second.'),
+                            self::p('heading', 'body', 'number', false, '0 to 360 degrees.'),
+                            self::p('battery', 'body', 'integer', false, '0 to 100.'),
+                            self::p('recorded_at', 'body', 'datetime', false, 'When the phone took it (default now). Up to 7 days old.'),
+                        ],
+                        'body' => ['latitude' => 31.5204, 'longitude' => 74.3587, 'accuracy' => 8.5, 'battery' => 80, 'recorded_at' => '2026-12-20T07:02:11+05:00'],
+                        'response' => self::ok('Location saved.', ['location' => self::location()]),
+                        'errors' => [$auth401, [422, 'validation_failed', 'Invalid coordinates or time']],
+                    ],
+                    [
+                        'title' => 'Send locations in a batch', 'method' => 'POST', 'path' => 'location/batch', 'auth' => true,
+                        'description' => 'Points saved on the phone while it was offline (1 to 200 per request). Each item has the same fields as "Send location".',
+                        'params' => [self::p('locations', 'body', 'array', true, 'List of positions.')],
+                        'body' => ['locations' => [['latitude' => 31.53, 'longitude' => 74.36, 'recorded_at' => '2026-12-20T07:00:00+05:00'], ['latitude' => 31.54, 'longitude' => 74.37, 'recorded_at' => '2026-12-20T07:01:00+05:00']]],
+                        'response' => self::ok('Locations saved.', ['saved' => 2]),
+                        'errors' => [$auth401, [422, 'validation_failed', 'Empty list, too many items or invalid values']],
+                    ],
+                    [
+                        'title' => 'Latest location', 'method' => 'GET', 'path' => 'location/latest', 'auth' => true,
+                        'description' => 'The last known position of the signed-in user. location is null when nothing was sent yet.', 'params' => [],
+                        'response' => self::ok('Latest location fetched.', ['location' => self::location()]),
+                        'errors' => [$auth401],
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    /** Errors every endpoint can return. */
+    public static function commonErrors(): array
+    {
+        return [
+            [401, 'unauthenticated', 'Missing, wrong or expired token'],
+            [403, 'user_inactive / forbidden', 'Inactive account, or no permission for this module'],
+            [404, 'not_found', 'The record or route does not exist'],
+            [422, 'validation_failed', 'The input is invalid. errors has a list of messages per field'],
+            [429, 'too_many_requests', 'More than 120 requests a minute'],
+            [500, 'server_error', 'Something went wrong on the server'],
+        ];
+    }
+}
