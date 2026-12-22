@@ -7,13 +7,14 @@ use App\Models\Company;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class CompanyController extends Controller
 {
     public function index(Request $request): View
     {
-        $companies = Company::withCount('sites')
+        $companies = Auth::user()->limit(Company::withCount('sites'), 'companies')
             ->when($request->filled('q'), function ($q) use ($request) {
                 $term = '%'.$request->string('q').'%';
                 $q->where(fn ($w) => $w->where('name', 'like', $term)->orWhere('city', 'like', $term));
@@ -25,6 +26,8 @@ class CompanyController extends Controller
 
     public function show(Company $company): View
     {
+        $this->guard($company);
+
         return view('admin.companies.show', ['company' => $company->load('sites')]);
     }
 
@@ -35,18 +38,21 @@ class CompanyController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        Company::create($this->validated($request));
+        Company::create($this->validated($request) + ['created_by' => Auth::id()]);
 
         return redirect()->route('admin.companies.index')->with('success', 'Company added.');
     }
 
     public function edit(Company $company): View
     {
+        $this->guard($company);
+
         return view('admin.companies.form', compact('company'));
     }
 
     public function update(Request $request, Company $company): RedirectResponse
     {
+        $this->guard($company);
         $company->update($this->validated($request));
 
         return redirect()->route('admin.companies.index')->with('success', 'Company updated.');
@@ -54,9 +60,16 @@ class CompanyController extends Controller
 
     public function destroy(Company $company): RedirectResponse
     {
+        $this->guard($company);
         $company->delete();
 
         return redirect()->route('admin.companies.index')->with('success', 'Company and its sites were deleted.');
+    }
+
+    /** A user limited to their own companies cannot open anybody else's. */
+    protected function guard(Company $company): void
+    {
+        abort_unless(Auth::user()->canSee('companies', $company), 404);
     }
 
     /** @return array<string, mixed> */

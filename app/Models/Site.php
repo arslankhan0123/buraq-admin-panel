@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Site extends Model
 {
-    protected $fillable = ['company_id', 'name', 'code', 'address', 'city', 'contact_person', 'contact_phone', 'status'];
+    protected $fillable = ['created_by', 'company_id', 'name', 'code', 'address', 'city', 'contact_person', 'contact_phone', 'status'];
 
     public function company(): BelongsTo
     {

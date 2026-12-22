@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Company extends Model
 {
-    protected $fillable = ['name', 'email', 'phone', 'registration_no', 'address', 'city', 'country', 'status'];
+    protected $fillable = ['created_by', 'name', 'email', 'phone', 'registration_no', 'address', 'city', 'country', 'status'];
 
     public function sites(): HasMany
     {

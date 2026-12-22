@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\UserLocation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 
@@ -41,7 +42,9 @@ class LocationController extends Controller
             ->unique('user_id')
             ->keyBy('user_id');
 
-        $users = User::query()->where('status', 'active')->where('role', '!=', User::ROLE_MASTER)->orderBy('name')->get()
+        $users = User::query()->where('status', 'active')->where('role', '!=', User::ROLE_MASTER)
+            ->when(Auth::user()->ownsOnly('locations'), fn ($q) => $q->whereKey(Auth::id()))
+            ->orderBy('name')->get()
             ->map(function (User $user) use ($positions) {
                 $p = $positions->get($user->id);
 
@@ -77,6 +80,8 @@ class LocationController extends Controller
     /** A user's recorded path for one day (default today): GET locations/{user}/trail?date=2026-12-02 */
     public function trail(Request $request, User $user): JsonResponse
     {
+        abort_if(Auth::user()->ownsOnly('locations') && $user->id !== Auth::id(), 404);
+
         $data = $request->validate(['date' => ['nullable', 'date']]);
 
         $day = isset($data['date']) ? Carbon::parse($data['date']) : now();
