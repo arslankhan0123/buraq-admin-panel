@@ -28,12 +28,12 @@
             @foreach ($users as $user)
                 <tr>
                     <td><div class="cell-user"><span class="avatar">{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}</span><div><strong>{{ $user->name }}</strong><small>{{ $user->email }}</small></div></div></td>
-                    <td><span class="badge badge-violet no-dot">{{ $user->roleLabel() }}</span>@if (! $user->hasPanelAccess())<div class="dim sm">App only</div>@endif</td>
+                    <td><span class="badge {{ $user->isMasterAdmin() ? 'badge-warning' : 'badge-violet' }} no-dot">{{ $user->roleLabel() }}</span>@if (! $user->hasPanelAccess())<div class="dim sm">App only</div>@endif</td>
                     <td><span class="badge {{ $user->status === 'active' ? 'badge-success' : 'badge-muted' }}">{{ ucfirst($user->status) }}</span></td>
                     <td class="muted">{{ $user->last_login_at?->diffForHumans() ?? 'Never' }}</td>
                     <td><div class="actions">
-                        @can('users.edit')<a href="{{ route('admin.users.edit', $user) }}" class="btn btn-sm btn-icon" title="Edit"><x-icon name="edit" /></a>@endcan
-                        @if (! $user->is(auth()->user()) && auth()->user()->can('users.delete') && (auth()->user()->isAdmin() || ! $user->isAdmin()))
+                        @can('users.edit')@if ($user->canBeManagedBy(auth()->user()))<a href="{{ route('admin.users.edit', $user) }}" class="btn btn-sm btn-icon" title="Edit"><x-icon name="edit" /></a>@endif @endcan
+                        @if (! $user->is(auth()->user()) && auth()->user()->can('users.delete') && $user->canBeManagedBy(auth()->user()))
                         <form method="POST" action="{{ route('admin.users.destroy', $user) }}" data-confirm="Delete {{ $user->name }}?">
                             @csrf @method('DELETE') <button class="btn btn-sm btn-icon btn-danger" title="Delete"><x-icon name="trash" /></button>
                         </form>

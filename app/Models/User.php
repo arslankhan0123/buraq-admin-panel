@@ -11,7 +11,7 @@ use Illuminate\Notifications\Notifiable;
 
 /**
  * Every person who can sign in: the admin seeded at install time and the
- * users created from the panel. Roles: admin, manager, staff.
+ * users created from the panel. Roles: master_admin, admin, manager, staff.
  */
 #[Fillable(['name', 'email', 'phone', 'role', 'status', 'permissions', 'password', 'email_verified_at', 'last_login_at'])]
 #[Hidden(['password', 'remember_token'])]
@@ -20,9 +20,15 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    public const ROLE_MASTER = 'master_admin';
+
     public const ROLE_ADMIN = 'admin';
 
+    /** Roles that can do everything in the panel (no permissions need to be ticked for them). */
+    public const ADMIN_ROLES = [self::ROLE_MASTER, self::ROLE_ADMIN];
+
     public const ROLES = [
+        'master_admin' => 'Master admin',
         'admin' => 'Admin',
         'manager' => 'Manager',
         'staff' => 'Staff',
@@ -99,9 +105,26 @@ class User extends Authenticatable
         return $this->status === 'active';
     }
 
+    /** Master admins and admins: everything is allowed. */
     public function isAdmin(): bool
     {
-        return $this->role === self::ROLE_ADMIN;
+        return in_array($this->role, self::ADMIN_ROLES, true);
+    }
+
+    /** The top account. Only a master admin can create, change or delete another master admin. */
+    public function isMasterAdmin(): bool
+    {
+        return $this->role === self::ROLE_MASTER;
+    }
+
+    /** May $actor edit or delete this account? */
+    public function canBeManagedBy(self $actor): bool
+    {
+        if ($actor->isMasterAdmin()) {
+            return true;
+        }
+
+        return ! $this->isMasterAdmin() && ($actor->isAdmin() || ! $this->isAdmin());
     }
 
     public function roleLabel(): string

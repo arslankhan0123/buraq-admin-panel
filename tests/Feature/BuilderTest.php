@@ -238,11 +238,11 @@ class BuilderTest extends TestCase
         $this->seed();
         $report = DynamicForm::create(['type' => 'report', 'name' => 'Users', 'data_source' => 'users', 'columns' => ['name', 'role'], 'status' => 'active']);
         $report->fields()->create(['key' => 'role', 'label' => 'Role', 'type' => 'select', 'filter_column' => 'role', 'filter_operator' => 'eq',
-            'options' => [['value' => 'staff', 'label' => 'Staff'], ['value' => 'admin', 'label' => 'Admin']], 'sort_order' => 0]);
+            'options' => [['value' => 'staff', 'label' => 'Staff'], ['value' => 'master_admin', 'label' => 'Master admin']], 'sort_order' => 0]);
         $token = $this->postJson('/api/login', ['email' => 'admin@buraq.test', 'password' => 'Admin@12345'])->json('data.token');
 
-        $res = $this->getJson("/api/reports/{$report->id}/run?f[role]=admin", ['Authorization' => 'Bearer '.$token])->assertOk();
-        $res->assertJsonPath('data.rows.0.role', 'Admin')->assertJsonPath('data.count', 1)->assertJsonPath('data.report.name', 'Users')->assertJsonPath('data.pagination.total', 1);
+        $res = $this->getJson("/api/reports/{$report->id}/run?f[role]=master_admin", ['Authorization' => 'Bearer '.$token])->assertOk();
+        $res->assertJsonPath('data.rows.0.role', 'Master admin')->assertJsonPath('data.count', 1)->assertJsonPath('data.report.name', 'Users')->assertJsonPath('data.pagination.total', 1);
         $this->getJson("/api/reports/{$report->id}/run?f[role]=bogus", ['Authorization' => 'Bearer '.$token])->assertStatus(422);
     }
 

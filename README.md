@@ -7,12 +7,13 @@ One company, **one database**. Manage users, companies and sites, follow live lo
 
 | Role | Access |
 |---|---|
-| `admin` (created by the seeder) | Everything, always |
+| `master_admin` (created by the seeder) | Everything, always. The only role that can create, edit or delete other master admins |
+| `admin` | Everything, always (but cannot touch master admin accounts) |
 | `manager` / `staff` | Only what an admin ticks in **Users → Add/Edit user → Permissions** |
 
 Permissions are per module and action: Users, Companies, Sites (view / add / edit / delete), Live locations (view) and Forms and Reports (see below) and Settings (email SMTP). Granting any action also grants *view* of that module. Choosing a role pre-fills a sensible starting set.
 
-A manager/staff user with **no permissions cannot sign in to the admin panel** — they can still sign in to the mobile app (API). Permissions are checked on every request, so revoking one takes effect immediately. Only admins can create or edit admin accounts, and nobody can grant a permission they do not have themselves.
+A manager/staff user with **no permissions cannot sign in to the admin panel** — they can still sign in to the mobile app (API). Permissions are checked on every request, so revoking one takes effect immediately. Only admins can create or edit admin accounts, only a master admin can manage master admin accounts, and nobody can grant a permission they do not have themselves.
 
 There is **no register route** — an admin (or a user allowed to add users) creates every account; login details are emailed.
 
@@ -33,7 +34,7 @@ To make another module available to dropdowns and reports, add it to `App\Suppor
 
 ## Key features
 
-- **Users** with roles, per-module permissions and active / inactive status; the last active admin cannot be removed or demoted.
+- **Users** with roles, per-module permissions and active / inactive status; the last active admin and the last active master admin cannot be removed or demoted.
 - **Companies and sites**, no limits.
 - **Live locations** — users post their position from the mobile app, admins/managers see them on a map (`/admin/locations`).
 - **Forms and reports** you build yourself, with dropdowns that read live from your modules.
@@ -58,7 +59,7 @@ php artisan migrate --seed
 php artisan serve
 ```
 
-Open http://localhost:8000 → **Admin Panel Login**. The seeder creates the admin from `.env`
+Open http://localhost:8000 → **Admin Panel Login**. The seeder creates the master admin (role `master_admin`) from `.env`
 (default `admin@buraq.test` / `Admin@12345`; change it under *Settings → Profile & security*).
 
 Upgrading an old multi-tenant development database? Rebuild it: `php artisan migrate:fresh --seed`.
@@ -66,7 +67,7 @@ Upgrading an old multi-tenant development database? Rebuild it: `php artisan mig
 ## Useful commands
 
 ```bash
-php artisan db:seed --class=MasterAdminSeeder   # (re)create the admin
+php artisan db:seed --class=MasterAdminSeeder   # (re)create the master admin
 php artisan locations:prune --days=30           # delete old location history (scheduled daily)
 php artisan test                                # feature tests
 ```
