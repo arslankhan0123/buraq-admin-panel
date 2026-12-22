@@ -22,7 +22,7 @@ class UserController extends Controller
     public function index(Request $request): View
     {
         // Master admins are not listed; every other user is.
-        $users = User::query()
+        $users = Auth::user()->limit(User::query(), 'users')
             ->where('role', '!=', User::ROLE_MASTER)
             ->when($request->filled('q'), function ($q) use ($request) {
                 $term = '%'.$request->string('q').'%';
@@ -46,7 +46,7 @@ class UserController extends Controller
         $password = $generated ? Str::password(12, symbols: false) : $data['password'];
         $data['password'] = $password;
 
-        $user = User::create($data);
+        $user = User::create($data + ['created_by' => Auth::id()]);
 
         $mailed = $request->boolean('send_email', true) ? $this->notify($user, $password, true) : null;
 
@@ -154,6 +154,14 @@ class UserController extends Controller
         }
         $data['permissions'] = $granted;
 
+        // "All" is the default; a user limited to their own data cannot hand out wider access than they have.
+        $scope = [];
+        foreach (array_keys(User::DATA_SCOPES) as $module) {
+            $wanted = $request->input("data_scope.{$module}") === 'own' ? 'own' : 'all';
+            $scope[$module] = $actor->ownsOnly($module) ? 'own' : $wanted;
+        }
+        $data['data_scope'] = $data['role'] === User::ROLE_MASTER ? null : $scope;
+
         return $data;
     }
 
@@ -161,5 +169,6 @@ class UserController extends Controller
     protected function guardAccount(User $user): void
     {
         abort_unless($user->canBeManagedBy(Auth::user()), 403, 'You cannot manage this account.');
+        abort_unless(Auth::user()->canSee('users', $user), 404);
     }
 }

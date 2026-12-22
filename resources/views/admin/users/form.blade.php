@@ -77,6 +77,21 @@
                                 </label>
                             @endforeach
                         </div>
+                        @if (isset(\App\Models\User::DATA_SCOPES[$module]))
+                            @php
+                                $scopeNow = old("data_scope.{$module}", $user->data_scope[$module] ?? 'all');
+                                $locked = $me->ownsOnly($module); // someone limited to their own data cannot give more
+                            @endphp
+                            <div class="perm-scope">
+                                <label for="scope_{{ $module }}"><x-icon name="eye" /> Data access</label>
+                                <select id="scope_{{ $module }}" class="select" name="data_scope[{{ $module }}]" @disabled($locked)>
+                                    @foreach (\App\Models\User::DATA_SCOPES[$module] as $v => $l)
+                                        <option value="{{ $v }}" @selected(($locked ? 'own' : $scopeNow) === $v)>{{ $l }}</option>
+                                    @endforeach
+                                </select>
+                                @if ($locked)<input type="hidden" name="data_scope[{{ $module }}]" value="own">@endif
+                            </div>
+                        @endif
                     </div>
                 @endforeach
             </div>

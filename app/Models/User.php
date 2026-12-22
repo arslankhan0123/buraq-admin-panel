@@ -5,7 +5,9 @@ namespace App\Models;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -14,7 +16,7 @@ use Illuminate\Notifications\Notifiable;
  * Every person who can sign in: the master admin seeded at install time and the users
  * created from the panel. The role is a label; what a user may do is their own list of permissions.
  */
-#[Fillable(['name', 'email', 'phone', 'role', 'status', 'permissions', 'password', 'email_verified_at', 'last_login_at'])]
+#[Fillable(['name', 'email', 'phone', 'role', 'status', 'permissions', 'data_scope', 'created_by', 'password', 'email_verified_at', 'last_login_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -38,6 +40,21 @@ class User extends Authenticatable
         'reports' => ['label' => 'Reports', 'actions' => ['view' => 'View, fill & run', 'submissions' => 'See submissions', 'create' => 'Build', 'edit' => 'Edit', 'delete' => 'Delete']],
         'roles' => ['label' => 'Roles', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
         'settings' => ['label' => 'Settings', 'actions' => ['smtp' => 'Email (SMTP)', 'maintenance' => 'Maintenance commands']],
+    ];
+
+    /**
+     * Modules whose data can be limited to "own" records, and what "own" means there.
+     * Everyone gets "all" unless it is set to "own" on the user.
+     *
+     * @var array<string, array{all: string, own: string}>
+     */
+    public const DATA_SCOPES = [
+        'users' => ['all' => 'All users', 'own' => 'Only users I added (and myself)'],
+        'companies' => ['all' => 'All companies', 'own' => 'Only companies I added'],
+        'sites' => ['all' => 'All sites', 'own' => 'Only sites I added'],
+        'locations' => ['all' => 'Everyone\'s location', 'own' => 'Only my own location'],
+        'forms' => ['all' => 'All answers', 'own' => 'Only answers I submitted'],
+        'reports' => ['all' => 'All answers', 'own' => 'Only answers I submitted'],
     ];
 
     /** @return list<string> every valid permission key */
@@ -80,6 +97,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
             'permissions' => 'array',
+            'data_scope' => 'array',
             'password' => 'hashed',
         ];
     }
@@ -99,6 +117,46 @@ class User extends Authenticatable
     public function isMasterAdmin(): bool
     {
         return $this->role === Role::MASTER;
+    }
+
+    /** "all" (default) or "own": whose data this user sees in a module. Master admins always see all. */
+    public function dataScope(string $module): string
+    {
+        if ($this->isMasterAdmin()) {
+            return 'all';
+        }
+
+        return ($this->data_scope[$module] ?? 'all') === 'own' ? 'own' : 'all';
+    }
+
+    public function ownsOnly(string $module): bool
+    {
+        return $this->dataScope($module) === 'own';
+    }
+
+    /** Limits a query on a module's table to what this user may see. */
+    public function limit(Builder $query, string $module): Builder
+    {
+        if (! $this->ownsOnly($module)) {
+            return $query;
+        }
+
+        return match ($module) {
+            'users' => $query->where(fn ($q) => $q->where('users.id', $this->id)->orWhere('users.created_by', $this->id)),
+            default => $query->where($query->getModel()->getTable().'.created_by', $this->id),
+        };
+    }
+
+    /** Whether one record is within this user's data scope for a module. */
+    public function canSee(string $module, Model $record): bool
+    {
+        if (! $this->ownsOnly($module)) {
+            return true;
+        }
+
+        return $module === 'users'
+            ? $record->getKey() === $this->id || $record->created_by === $this->id
+            : $record->created_by === $this->id;
     }
 
     /** @return list<string> every permission this user has (all of them for a master admin) */

@@ -532,15 +532,29 @@ class BuilderController extends Controller
 
     // ───────────── submissions ─────────────
 
+    /** The answers of a form that this user may see: all of them, or only the ones they submitted. */
+    protected function visibleSubmissions(DynamicForm $item)
+    {
+        $query = $item->submissions();
+
+        return Auth::user()->ownsOnly($item->module()) ? $query->where('user_id', Auth::id()) : $query;
+    }
+
+    protected function guardSubmission(DynamicForm $item, DynamicSubmission $submission): void
+    {
+        abort_unless($submission->dynamic_form_id === $item->id, 404);
+        abort_if(Auth::user()->ownsOnly($item->module()) && $submission->user_id !== Auth::id(), 404);
+    }
+
     public function submissions(Request $request, DynamicForm $dynamic): View
     {
         $item = $this->owned($request, $dynamic)->load('fields');
 
         // Forms with approval can be filtered: ?status=pending|approved|denied
         $status = $item->needs_approval && isset(DynamicSubmission::STATUSES[$request->query('status')]) ? $request->query('status') : null;
-        $counts = $item->needs_approval ? $item->submissions()->toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status') : collect();
+        $counts = $item->needs_approval ? $this->visibleSubmissions($item)->toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status') : collect();
 
-        $submissions = $item->submissions()->with('user:id,name')
+        $submissions = $this->visibleSubmissions($item)->with('user:id,name')
             ->when($status, fn ($q) => $q->where('status', $status))
             ->latest()->paginate(20)->withQueryString();
 
@@ -553,7 +567,7 @@ class BuilderController extends Controller
 
         return $this->csv($item->name.'-submissions', function ($out) use ($item) {
             fputcsv($out, array_merge(['Submitted at', 'Submitted by'], $item->needs_approval ? ['Status', 'Decided by', 'Decided at', 'Note'] : [], $item->fields->pluck('label')->all()));
-            $item->submissions()->with('user:id,name', 'reviewer:id,name')->latest()->lazy(500)->each(function ($s) use ($out, $item) {
+            $this->visibleSubmissions($item)->with('user:id,name', 'reviewer:id,name')->latest()->lazy(500)->each(function ($s) use ($out, $item) {
                 fputcsv($out, array_merge(
                     [$s->created_at->format('Y-m-d H:i'), $s->user?->name],
                     $item->needs_approval ? [$s->statusLabel(), $s->reviewer?->name, $s->reviewed_at?->format('Y-m-d H:i'), $s->review_note] : [],
@@ -566,9 +580,9 @@ class BuilderController extends Controller
     public function showSubmission(Request $request, DynamicForm $dynamic, DynamicSubmission $submission): View
     {
         $item = $this->owned($request, $dynamic)->load('fields');
-        abort_unless($submission->dynamic_form_id === $item->id, 404);
+        $this->guardSubmission($item, $submission);
 
-        $siblings = $item->submissions();
+        $siblings = $this->visibleSubmissions($item);
 
         return view('admin.builder.submission', [
             'item' => $item,
@@ -584,7 +598,8 @@ class BuilderController extends Controller
     public function review(Request $request, DynamicForm $dynamic, DynamicSubmission $submission): RedirectResponse
     {
         $item = $this->owned($request, $dynamic)->load('fields');
-        abort_unless($item->needs_approval && $submission->dynamic_form_id === $item->id, 404);
+        abort_unless($item->needs_approval, 404);
+        $this->guardSubmission($item, $submission);
 
         $data = $request->validate([
             'decision' => ['required', Rule::in([DynamicSubmission::APPROVED, DynamicSubmission::DENIED])],
@@ -622,7 +637,7 @@ class BuilderController extends Controller
     public function downloadFile(Request $request, DynamicForm $dynamic, DynamicSubmission $submission, string $key)
     {
         $this->owned($request, $dynamic)->load('fields');
-        abort_unless($submission->dynamic_form_id === $dynamic->id, 404);
+        $this->guardSubmission($dynamic, $submission);
         abort_unless($dynamic->fields->contains(fn ($f) => $f->key === $key && $f->type === 'file'), 404);
 
         // ?i=N picks the Nth file (from 0) of a "multiple files" answer.
@@ -641,8 +656,7 @@ class BuilderController extends Controller
 
     public function destroySubmission(Request $request, DynamicForm $dynamic, DynamicSubmission $submission): RedirectResponse
     {
-        $this->owned($request, $dynamic);
-        abort_unless($submission->dynamic_form_id === $dynamic->id, 404);
+        $this->guardSubmission($this->owned($request, $dynamic), $submission);
         $submission->delete();
 
         return back()->with('success', 'Submission deleted.');
