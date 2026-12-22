@@ -52,6 +52,10 @@ class ApiDocs
                 'options' => [['value' => '2', 'label' => 'Echo Jarvis'], ['value' => '1', 'label' => 'Yuri Keith']]],
             ['key' => 'image', 'label' => 'Image', 'type' => 'file', 'required' => true, 'multiple' => false, 'placeholder' => null, 'help' => null, 'options' => null],
             ['key' => 'photos', 'label' => 'Photos', 'type' => 'file', 'required' => false, 'multiple' => true, 'placeholder' => null, 'help' => null, 'options' => null],
+            ['key' => 'patrol_entries', 'label' => 'Patrol entries', 'type' => 'group', 'required' => true, 'multiple' => true, 'placeholder' => null, 'help' => null, 'options' => null, 'columns' => [
+                ['key' => 'time_range', 'label' => 'Time range', 'type' => 'text', 'required' => true, 'options' => null],
+                ['key' => 'summary', 'label' => 'Summary', 'type' => 'textarea', 'required' => false, 'options' => null],
+            ]],
         ];
     }
 
@@ -187,14 +191,14 @@ class ApiDocs
                     ],
                     [
                         'title' => 'Show form', 'method' => 'GET', 'path' => 'forms/{id}', 'auth' => true,
-                        'description' => 'The form with its inputs. Input types: text, textarea, number, email, date, select, multiselect, checkbox, file. For select and multiselect, options holds the allowed values right now. For a file input, multiple tells whether it takes one file (false) or several (true).',
+                        'description' => 'The form with its inputs. Input types: text, textarea, number, email, date, select, multiselect, checkbox, file, group. For select and multiselect, options holds the allowed values right now. For a file input, multiple tells whether it takes one file (false) or several (true). A "group" input is a table of entries: columns lists the columns of each entry (key, label, type text/textarea/number/date/time/select, required, options), and multiple tells whether the user may add many entries (true) or only one (false).',
                         'params' => [self::p('id', 'path', 'integer', true, 'Form id.')],
                         'response' => self::ok('Form fetched.', ['form' => ['id' => 1, 'type' => 'form', 'name' => 'Site visit', 'description' => 'Daily visit report', 'kind' => 'fill', 'fields' => self::formFields()]]),
                         'errors' => [$auth401, $notFound],
                     ],
                     [
                         'title' => 'Submit form', 'method' => 'POST', 'path' => 'forms/{id}/submissions', 'auth' => true,
-                        'description' => 'Sends one set of answers. Name every input data[KEY] with the key from "Show form". A dropdown takes the option value, a multi-select takes data[KEY][] once per value, a checkbox takes 1 or 0. If the form has a file input, send the request as multipart/form-data (do not set a JSON Content-Type); files can be jpg, png, gif, webp, pdf, doc, docx, xls, xlsx, csv, txt or zip, up to 10 MB each. A file input with multiple: false takes one file as data[KEY]; with multiple: true send every file under the same name, data[KEY][], once per file (up to 10 files; sending a single file is fine too). Without a file input you may also send JSON.',
+                        'description' => 'Sends one set of answers. Name every input data[KEY] with the key from "Show form". A dropdown takes the option value, a multi-select takes data[KEY][] once per value, a checkbox takes 1 or 0. If the form has a file input, send the request as multipart/form-data (do not set a JSON Content-Type); files can be jpg, png, gif, webp, pdf, doc, docx, xls, xlsx, csv, txt or zip, up to 10 MB each. A file input with multiple: false takes one file as data[KEY]; with multiple: true send every file under the same name, data[KEY][], once per file (up to 10 files; sending a single file is fine too). A "group" input takes a list of entries: in JSON {"data": {"patrol_entries": [{"time_range": "19:00-20:00", "summary": "patrol completed"}, {...}]}}, in form-data data[patrol_entries][0][time_range], data[patrol_entries][0][summary], data[patrol_entries][1][time_range] and so on (up to 100 entries when multiple is true, exactly one entry when multiple is false; time columns use HH:MM). Completely empty entries are ignored, and a required group needs at least one entry. Without a file input you may also send JSON.',
                         'params' => [
                             self::p('id', 'path', 'integer', true, 'Form id.'),
                             self::p('data[KEY]', 'body', 'any', false, 'The answer for each input. Required inputs must be present.'),
@@ -221,7 +225,7 @@ class ApiDocs
                     ],
                     [
                         'title' => 'Show report', 'method' => 'GET', 'path' => 'reports/{id}', 'auth' => true,
-                        'description' => 'The report with its inputs (fields). For a "fill" report these are the inputs to fill in, with the same types as a form (text, textarea, number, email, date, select, multiselect, checkbox, file). For a "data" report they are the filters. Dropdown options are read from the database on every request.',
+                        'description' => 'The report with its inputs (fields). For a "fill" report these are the inputs to fill in, with the same types as a form (text, textarea, number, email, date, select, multiselect, checkbox, file, group). For a "data" report they are the filters. Dropdown options are read from the database on every request.',
                         'params' => [self::p('id', 'path', 'integer', true, 'Report id.')],
                         'response' => self::ok('Report fetched.', ['report' => ['id' => 2, 'type' => 'report', 'name' => 'Daily site report', 'description' => null, 'kind' => 'fill', 'fields' => [
                             ['key' => 'site', 'label' => 'Site', 'type' => 'select', 'required' => true, 'multiple' => false, 'placeholder' => null, 'help' => null, 'options' => [['value' => '5', 'label' => 'Plant 1'], ['value' => '6', 'label' => 'Plant 2']]],
@@ -233,7 +237,7 @@ class ApiDocs
                     ],
                     [
                         'title' => 'Submit report', 'method' => 'POST', 'path' => 'reports/{id}/submissions', 'auth' => true,
-                        'description' => 'Submits a "fill" report. Same body as "Submit form": name every input data[KEY] with the key from "Show report". Dropdowns take the option value, a multi-select data[KEY][] per value, a checkbox 1 or 0. With a file input use multipart/form-data (jpg, png, gif, webp, pdf, doc, docx, xls, xlsx, csv, txt, zip; up to 10 MB each). A file input with multiple: true takes up to 10 files, sent as data[KEY][] once per file. A "data" report cannot be submitted (422 not_fillable).',
+                        'description' => 'Submits a "fill" report. Same body as "Submit form": name every input data[KEY] with the key from "Show report". Dropdowns take the option value, a multi-select data[KEY][] per value, a checkbox 1 or 0. With a file input use multipart/form-data (jpg, png, gif, webp, pdf, doc, docx, xls, xlsx, csv, txt, zip; up to 10 MB each). A file input with multiple: true takes up to 10 files, sent as data[KEY][] once per file. A "group" input takes a list of entries: data[KEY][0][column], data[KEY][1][column], ... (or JSON arrays of objects). A "data" report cannot be submitted (422 not_fillable).',
                         'params' => [
                             self::p('id', 'path', 'integer', true, 'Report id.'),
                             self::p('data[KEY]', 'body', 'any', false, 'The answer for each input. Required inputs must be present.'),

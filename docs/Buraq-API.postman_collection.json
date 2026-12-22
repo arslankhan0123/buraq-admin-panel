@@ -467,7 +467,7 @@
                     "submissions"
                   ]
                 },
-                "description": "Send the answers as `data`, keyed by each field `key`. Dropdown values are the option `value`; multi-select takes an array; checkbox takes true/false. 422 lists what is wrong. Body is form-data. Replace the keys with the ones from the Show response. Tick a file row only if the form has that file input: data[KEY] takes one file, data[KEY][] takes several (when the Show response says \"multiple\": true).",
+                "description": "Send the answers as `data`, keyed by each field `key`. Dropdown values are the option `value`; multi-select takes an array; checkbox takes true/false. 422 lists what is wrong. Body is form-data. Replace the keys with the ones from the Show response. Tick a file row only if the form has that file input: data[KEY] takes one file, data[KEY][] takes several (when the Show response says \"multiple\": true). For a multiple-entries input (type group) send one row per entry as data[KEY][0][column], data[KEY][1][column], ...",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -494,6 +494,34 @@
                       "src": [],
                       "disabled": true,
                       "description": "Multiple-files input (multiple: true): in this one row select several files at once (or add more rows with the same key). Tick the row. Use data[KEY][] with the key from the Show response."
+                    },
+                    {
+                      "key": "data[patrol_entries][0][time_range]",
+                      "value": "19:00-20:00",
+                      "type": "text",
+                      "disabled": true,
+                      "description": "Multiple-entries (group) input: one row per entry. data[KEY][0][column], data[KEY][1][column]... Use the key and the column keys from the Show response, and tick the rows."
+                    },
+                    {
+                      "key": "data[patrol_entries][0][summary]",
+                      "value": "patrol completed",
+                      "type": "text",
+                      "disabled": true,
+                      "description": "Multiple-entries (group) input: one row per entry. data[KEY][0][column], data[KEY][1][column]... Use the key and the column keys from the Show response, and tick the rows."
+                    },
+                    {
+                      "key": "data[patrol_entries][1][time_range]",
+                      "value": "20:00-21:00",
+                      "type": "text",
+                      "disabled": true,
+                      "description": "Multiple-entries (group) input: one row per entry. data[KEY][0][column], data[KEY][1][column]... Use the key and the column keys from the Show response, and tick the rows."
+                    },
+                    {
+                      "key": "data[patrol_entries][1][summary]",
+                      "value": "patrol completed",
+                      "type": "text",
+                      "disabled": true,
+                      "description": "Multiple-entries (group) input: one row per entry. data[KEY][0][column], data[KEY][1][column]... Use the key and the column keys from the Show response, and tick the rows."
                     }
                   ]
                 }
@@ -573,7 +601,7 @@
                     "submissions"
                   ]
                 },
-                "description": "Submits a report form (kind \"fill\"). Same as Submit Form: name every input data[KEY] with the key from Show Report. A data report cannot be submitted. Body is form-data. Replace the keys with the ones from the Show response. Tick a file row only if the form has that file input: data[KEY] takes one file, data[KEY][] takes several (when the Show response says \"multiple\": true).",
+                "description": "Submits a report form (kind \"fill\"). Same as Submit Form: name every input data[KEY] with the key from Show Report. A data report cannot be submitted. Body is form-data. Replace the keys with the ones from the Show response. Tick a file row only if the form has that file input: data[KEY] takes one file, data[KEY][] takes several (when the Show response says \"multiple\": true). For a multiple-entries input (type group) send one row per entry as data[KEY][0][column], data[KEY][1][column], ...",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -600,6 +628,34 @@
                       "src": [],
                       "disabled": true,
                       "description": "Multiple-files input (multiple: true): in this one row select several files at once (or add more rows with the same key). Tick the row. Use data[KEY][] with the key from the Show response."
+                    },
+                    {
+                      "key": "data[patrol_entries][0][time_range]",
+                      "value": "19:00-20:00",
+                      "type": "text",
+                      "disabled": true,
+                      "description": "Multiple-entries (group) input: one row per entry. data[KEY][0][column], data[KEY][1][column]... Use the key and the column keys from the Show response, and tick the rows."
+                    },
+                    {
+                      "key": "data[patrol_entries][0][summary]",
+                      "value": "patrol completed",
+                      "type": "text",
+                      "disabled": true,
+                      "description": "Multiple-entries (group) input: one row per entry. data[KEY][0][column], data[KEY][1][column]... Use the key and the column keys from the Show response, and tick the rows."
+                    },
+                    {
+                      "key": "data[patrol_entries][1][time_range]",
+                      "value": "20:00-21:00",
+                      "type": "text",
+                      "disabled": true,
+                      "description": "Multiple-entries (group) input: one row per entry. data[KEY][0][column], data[KEY][1][column]... Use the key and the column keys from the Show response, and tick the rows."
+                    },
+                    {
+                      "key": "data[patrol_entries][1][summary]",
+                      "value": "patrol completed",
+                      "type": "text",
+                      "disabled": true,
+                      "description": "Multiple-entries (group) input: one row per entry. data[KEY][0][column], data[KEY][1][column]... Use the key and the column keys from the Show response, and tick the rows."
                     }
                   ]
                 }

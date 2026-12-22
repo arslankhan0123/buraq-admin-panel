@@ -20,7 +20,22 @@ class DynamicField extends Model
         'multiselect' => 'Multi-select dropdown',
         'checkbox' => 'Checkbox (yes / no)',
         'file' => 'File / image upload',
+        'group' => 'Multiple entries (table)',
     ];
+
+    /** Column types inside a "multiple entries" input. */
+    public const COLUMN_TYPES = [
+        'text' => 'Text',
+        'textarea' => 'Long text',
+        'number' => 'Number',
+        'date' => 'Date',
+        'time' => 'Time',
+        'select' => 'Dropdown',
+    ];
+
+    public const GROUP_MAX_ROWS = 100;
+
+    public const GROUP_MAX_COLUMNS = 12;
 
     /** Files accepted by upload inputs. */
     public const FILE_TYPES = 'jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt,zip';
@@ -39,13 +54,13 @@ class DynamicField extends Model
     ];
 
     protected $fillable = [
-        'dynamic_form_id', 'key', 'label', 'type', 'required', 'multiple', 'placeholder', 'help', 'options_source', 'options',
+        'dynamic_form_id', 'key', 'label', 'type', 'required', 'multiple', 'placeholder', 'help', 'options_source', 'options', 'columns',
         'source_module', 'only_active', 'filter_column', 'filter_operator', 'sort_order',
     ];
 
     protected function casts(): array
     {
-        return ['required' => 'boolean', 'multiple' => 'boolean', 'only_active' => 'boolean', 'options' => 'array'];
+        return ['required' => 'boolean', 'multiple' => 'boolean', 'only_active' => 'boolean', 'options' => 'array', 'columns' => 'array'];
     }
 
     public function form(): BelongsTo
@@ -107,6 +122,10 @@ class DynamicField extends Model
             case 'checkbox':
                 $rules = ['nullable', 'boolean'];
                 break;
+            case 'group':
+                $rules[] = 'array';
+                $rules[] = 'max:'.($this->multiple ? self::GROUP_MAX_ROWS : 1);
+                break;
             case 'file':
                 if ($this->multiple) {
                     $rules[] = 'array';
@@ -118,6 +137,88 @@ class DynamicField extends Model
             default:
                 $rules[] = 'string';
                 $rules[] = 'max:255';
+        }
+
+        return $rules;
+    }
+
+    public function isGroup(): bool
+    {
+        return $this->type === 'group';
+    }
+
+    /** @return list<array{key: string, label: string, type: string, required: bool, options: ?array}> */
+    public function columnList(): array
+    {
+        return array_values($this->columns ?? []);
+    }
+
+    /** @return array<string, string> value => label for a dropdown column */
+    public static function columnChoices(array $column): array
+    {
+        return collect($column['options'] ?? [])->mapWithKeys(fn ($o) => [(string) $o['value'] => $o['label']])->all();
+    }
+
+    /**
+     * Turns whatever was sent for a "multiple entries" input into a clean list of rows:
+     * only known columns, trimmed text, completely empty rows dropped.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function prepareRows(mixed $value): array
+    {
+        if (is_string($value) && ($decoded = json_decode($value, true)) !== null) {
+            $value = $decoded;
+        }
+
+        if (! is_array($value) || $value === []) {
+            return [];
+        }
+
+        // One row sent without the outer list: {"time_range": "...", "summary": "..."}
+        if (! array_is_list($value) && collect($value)->every(fn ($v) => ! is_array($v))) {
+            $value = [$value];
+        }
+
+        $keys = array_column($this->columnList(), 'key');
+        $rows = [];
+        foreach ($value as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $clean = [];
+            foreach ($keys as $key) {
+                $cell = $row[$key] ?? null;
+                $clean[$key] = is_scalar($cell) ? (trim((string) $cell) === '' ? null : trim((string) $cell)) : null;
+            }
+            if (array_filter($clean, fn ($v) => $v !== null) !== []) {
+                $rows[] = $clean;
+            }
+        }
+
+        // A single-entry input keeps just the first entry.
+        return $this->multiple ? $rows : array_slice($rows, 0, 1);
+    }
+
+    /**
+     * Rules for every cell of a "multiple entries" input.
+     *
+     * @return array<string, list<mixed>> "data.<key>.*.<column>" => rules
+     */
+    public function cellRules(): array
+    {
+        $rules = [];
+        foreach ($this->columnList() as $col) {
+            $r = [($col['required'] ?? false) ? 'required' : 'nullable'];
+            $r = array_merge($r, match ($col['type']) {
+                'number' => ['numeric'],
+                'date' => ['date'],
+                'time' => ['date_format:H:i'],
+                'textarea' => ['string', 'max:2000'],
+                'select' => [Rule::in(array_keys(self::columnChoices($col)))],
+                default => ['string', 'max:255'],
+            });
+            $rules["data.{$this->key}.*.{$col['key']}"] = $r;
         }
 
         return $rules;
@@ -169,8 +270,30 @@ class DynamicField extends Model
             'checkbox' => (bool) $value,
             'number' => ($value === null || $value === '') ? null : $value + 0,
             'multiselect' => array_values(array_map('strval', (array) ($value ?? []))),
+            'group' => $this->cleanRows($value),
             default => ($value === '' ? null : $value),
         };
+    }
+
+    /** Rows ready to store: numbers become numbers; no rows at all is stored as null. */
+    protected function cleanRows(mixed $value): ?array
+    {
+        $types = array_column($this->columnList(), 'type', 'key');
+        $rows = collect((array) $value)->map(fn ($row) => collect($row)->map(
+            fn ($cell, $key) => ($cell !== null && ($types[$key] ?? null) === 'number') ? $cell + 0 : $cell
+        )->all())->values()->all();
+
+        return $rows === [] ? null : $rows;
+    }
+
+    /** One stored cell as text (dropdown cells show their label). */
+    public function cellText(array $column, mixed $cell): string
+    {
+        if ($cell === null || $cell === '') {
+            return '';
+        }
+
+        return $column['type'] === 'select' ? (self::columnChoices($column)[(string) $cell] ?? (string) $cell) : (string) $cell;
     }
 
     /** A stored value as text for tables and CSV; dropdown values are looked up live. */
@@ -182,6 +305,12 @@ class DynamicField extends Model
 
         if ($this->type === 'checkbox') {
             return $value ? 'Yes' : 'No';
+        }
+
+        if ($this->isGroup()) {
+            return collect((array) $value)->map(fn ($row) => collect($this->columnList())
+                ->map(fn ($col) => $this->cellText($col, $row[$col['key']] ?? null))->filter(fn ($t) => $t !== '')->implode(' · '))
+                ->implode("\n");
         }
 
         if ($this->type === 'file') {

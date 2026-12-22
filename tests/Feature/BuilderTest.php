@@ -402,6 +402,138 @@ class BuilderTest extends TestCase
         $this->assertSame(['a.jpg', 'b.jpg'], array_column($form->submissions()->first()->data['photos'], 'name'));
     }
 
+    public function test_multiple_entries_input_collects_many_rows_in_forms_and_reports(): void
+    {
+        $admin = $this->admin();
+
+        foreach (['forms' => 'form', 'reports' => 'report'] as $module => $type) {
+            $this->actingAs($admin)->post(route("admin.{$module}.store"), [
+                'name' => "Shift {$type}", 'status' => 'active', 'kind' => 'fill',
+                'fields' => [
+                    ['label' => 'Guard', 'type' => 'text'],
+                    ['label' => 'Patrol Entries', 'type' => 'group', 'required' => 1, 'multiple' => 1, 'columns' => [
+                        ['label' => 'Time Range', 'type' => 'text', 'required' => 1],
+                        ['label' => 'Summary', 'type' => 'textarea'],
+                        ['label' => 'Status', 'type' => 'select', 'options_text' => "ok|All good\nissue|Issue found"],
+                    ]],
+                ],
+            ])->assertRedirect()->assertSessionHasNoErrors();
+
+            $form = DynamicForm::where('name', "Shift {$type}")->firstOrFail();
+            $group = $form->fields->firstWhere('key', 'patrol_entries');
+            $this->assertSame('group', $group->type);
+            $this->assertSame(['time_range', 'summary', 'status'], array_column($group->columns, 'key'));
+
+            // The fill page has the entry editor; the builder remembers the columns.
+            $this->get(route("admin.{$module}.show", $form))->assertOk()->assertSee('data-add-entry', false)->assertSee('data[patrol_entries][0][time_range]', false)->assertSee('Time Range');
+            $this->get(route("admin.{$module}.edit", $form))->assertOk()->assertSee('Summary');
+
+            // Required: at least one real entry (an all-blank row does not count); each row's own required columns.
+            $this->post(route("admin.{$module}.submit", $form), ['data' => ['guard' => 'Ijaz', 'patrol_entries' => [['time_range' => '', 'summary' => '']]]])->assertSessionHasErrors('data.patrol_entries');
+            $this->post(route("admin.{$module}.submit", $form), ['data' => ['patrol_entries' => [['summary' => 'no time given']]]])->assertSessionHasErrors('data.patrol_entries.0.time_range');
+            $this->post(route("admin.{$module}.submit", $form), ['data' => ['patrol_entries' => [['time_range' => '19:00-20:00', 'status' => 'bogus']]]])->assertSessionHasErrors('data.patrol_entries.0.status');
+            $this->assertSame(0, $form->submissions()->count());
+
+            $this->post(route("admin.{$module}.submit", $form), ['data' => ['guard' => 'Ijaz', 'patrol_entries' => [
+                ['time_range' => '19:00-20:00', 'summary' => 'patrol completed', 'status' => 'ok', 'ignored' => 'x'],
+                ['time_range' => '', 'summary' => '', 'status' => ''],                       // blank row is dropped
+                ['time_range' => '20:00-21:00', 'summary' => "car at gate\nleft 20:40", 'status' => 'issue'],
+            ]]])->assertRedirect();
+
+            $sub = $form->submissions()->firstOrFail();
+            $this->assertCount(2, $sub->data['patrol_entries']);
+            $this->assertSame(['time_range' => '19:00-20:00', 'summary' => 'patrol completed', 'status' => 'ok'], $sub->data['patrol_entries'][0]);
+
+            // List, detail, CSV.
+            $this->get(route("admin.{$module}.submissions", $form))->assertOk()->assertSee('2 entries');
+            $this->get(route("admin.{$module}.submissions.show", [$form, $sub]))->assertOk()->assertSee('Time Range')->assertSee('19:00-20:00')->assertSee('All good')->assertSee('Issue found')->assertSee('left 20:40');
+            $csv = $this->get(route("admin.{$module}.submissions.export", $form))->streamedContent();
+            $this->assertStringContainsString('19:00-20:00 · patrol completed · All good', $csv);
+        }
+    }
+
+    public function test_renaming_a_column_moves_the_entries_already_collected(): void
+    {
+        $admin = $this->admin();
+        $form = DynamicForm::create(['type' => 'form', 'name' => 'Rounds', 'status' => 'active']);
+        $form->fields()->create(['key' => 'rounds', 'label' => 'Rounds', 'type' => 'group', 'multiple' => true, 'sort_order' => 0, 'columns' => [
+            ['key' => 'time', 'label' => 'Time', 'type' => 'text', 'required' => false, 'options' => null],
+            ['key' => 'notes', 'label' => 'Notes', 'type' => 'text', 'required' => false, 'options' => null],
+        ]]);
+        $form->submissions()->create(['user_id' => $admin->id, 'data' => ['rounds' => [['time' => '7pm', 'notes' => 'fine']]]]);
+        $id = $form->fields()->first()->id;
+
+        // "Notes" becomes "Summary" (uid = the old key); "Time" is untouched; one column is added.
+        $this->actingAs($admin)->put(route('admin.forms.update', $form), ['name' => 'Rounds', 'status' => 'active', 'kind' => 'fill', 'fields' => [
+            ['id' => $id, 'label' => 'Rounds', 'type' => 'group', 'columns' => [
+                ['uid' => 'time', 'label' => 'Time', 'type' => 'text'],
+                ['uid' => 'notes', 'label' => 'Summary', 'type' => 'text'],
+                ['label' => 'Time', 'type' => 'number'],
+            ]],
+        ]])->assertSessionHasNoErrors();
+
+        $field = $form->fields()->first();
+        $this->assertSame(['time', 'summary', 'time_2'], array_column($field->columns, 'key'));
+        $this->assertSame([['time' => '7pm', 'summary' => 'fine']], $form->submissions()->first()->data['rounds']);
+
+        // A group needs columns, and a dropdown column needs options.
+        $this->put(route('admin.forms.update', $form), ['name' => 'Rounds', 'status' => 'active', 'kind' => 'fill', 'fields' => [['id' => $id, 'label' => 'Rounds', 'type' => 'group']]])
+            ->assertSessionHasErrors('fields.0.columns');
+        $this->put(route('admin.forms.update', $form), ['name' => 'Rounds', 'status' => 'active', 'kind' => 'fill', 'fields' => [['id' => $id, 'label' => 'Rounds', 'type' => 'group', 'columns' => [['label' => 'Kind', 'type' => 'select']]]]])
+            ->assertSessionHasErrors('fields.0.columns.0.options_text');
+    }
+
+    public function test_mobile_api_sends_and_receives_multiple_entries(): void
+    {
+        $this->seed();
+        $form = DynamicForm::create(['type' => 'report', 'name' => 'Daily Shift', 'status' => 'active']);
+        $form->fields()->create(['key' => 'patrol', 'label' => 'Patrol', 'type' => 'group', 'required' => true, 'multiple' => true, 'sort_order' => 0, 'columns' => [
+            ['key' => 'time_range', 'label' => 'Time range', 'type' => 'text', 'required' => true, 'options' => null],
+            ['key' => 'count', 'label' => 'Count', 'type' => 'number', 'required' => false, 'options' => null],
+            ['key' => 'at', 'label' => 'At', 'type' => 'time', 'required' => false, 'options' => null],
+        ]]);
+        $token = $this->postJson('/api/login', ['email' => 'admin@buraq.test', 'password' => 'Admin@12345'])->json('data.token');
+        $h = ['Authorization' => 'Bearer '.$token];
+
+        $field = $this->getJson("/api/reports/{$form->id}", $h)->assertOk()->json('data.report.fields.0');
+        $this->assertSame('group', $field['type']);
+        $this->assertSame(['time_range', 'count', 'at'], array_column($field['columns'], 'key'));
+
+        $this->postJson("/api/reports/{$form->id}/submissions", ['data' => ['patrol' => []]], $h)->assertStatus(422)->assertJsonPath('code', 'validation_failed');
+        $this->postJson("/api/reports/{$form->id}/submissions", ['data' => ['patrol' => [['time_range' => 'x', 'at' => '25:99']]]], $h)->assertStatus(422)->assertJsonStructure(['errors' => ['data.patrol.0.at']]);
+
+        // JSON
+        $this->postJson("/api/reports/{$form->id}/submissions", ['data' => ['patrol' => [
+            ['time_range' => '19:00-20:00', 'count' => '3', 'at' => '19:30'], ['time_range' => '20:00-21:00'],
+        ]]], $h)->assertCreated();
+        // form-data style (how Postman sends it)
+        $this->post("/api/reports/{$form->id}/submissions", ['data' => ['patrol' => [['time_range' => '21:00-22:00', 'count' => '1']]]], $h + ['Accept' => 'application/json'])->assertCreated();
+
+        $rows = $form->submissions()->orderBy('id')->get();
+        $this->assertSame([['time_range' => '19:00-20:00', 'count' => 3, 'at' => '19:30'], ['time_range' => '20:00-21:00', 'count' => null, 'at' => null]], $rows[0]->data['patrol']);
+        $this->assertSame('21:00-22:00', $rows[1]->data['patrol'][0]['time_range']);
+    }
+
+    public function test_a_single_entry_group_keeps_only_one_entry_and_no_add_button(): void
+    {
+        $admin = $this->admin();
+        $form = DynamicForm::create(['type' => 'form', 'name' => 'One', 'status' => 'active']);
+        $form->fields()->create(['key' => 'shift', 'label' => 'Shift', 'type' => 'group', 'multiple' => false, 'sort_order' => 0, 'columns' => [
+            ['key' => 'time_range', 'label' => 'Time range', 'type' => 'text', 'required' => false, 'options' => null],
+            ['key' => 'summary', 'label' => 'Summary', 'type' => 'text', 'required' => false, 'options' => null],
+        ]]);
+        $this->actingAs($admin)->get(route('admin.forms.show', $form))->assertOk()->assertDontSee('btn-sm" data-add-entry', false);
+        $this->post(route('admin.forms.submit', $form), ['data' => ['shift' => [['time_range' => '1', 'summary' => 'a'], ['time_range' => '2', 'summary' => 'b']]]])->assertSessionHasNoErrors();
+        $this->assertSame([['time_range' => '1', 'summary' => 'a']], $form->submissions()->first()->data['shift']);
+
+        // builder saves the choice
+        $id = $form->fields()->first()->id;
+        $this->put(route('admin.forms.update', $form), ['name' => 'One', 'status' => 'active', 'kind' => 'fill', 'fields' => [
+            ['id' => $id, 'label' => 'Shift', 'type' => 'group', 'multiple' => 1, 'columns' => [['uid' => 'time_range', 'label' => 'Time range', 'type' => 'text']]],
+        ]])->assertSessionHasNoErrors();
+        $this->assertTrue((bool) $form->fields()->first()->multiple);
+    }
+
     public function test_key_follows_the_label_stays_unique_and_old_answers_follow_the_rename(): void
     {
         $admin = $this->admin();

@@ -67,6 +67,19 @@
     </div>
 </form>
 
+<template id="column-template">
+    <div class="col-row" data-col>
+        <input type="hidden" data-c="uid">
+        <input class="input" data-c="label" placeholder="Column name, e.g. Time range" required>
+        <select class="select" data-c="type">
+            @foreach (\App\Models\DynamicField::COLUMN_TYPES as $v => $l)<option value="{{ $v }}">{{ $l }}</option>@endforeach
+        </select>
+        <label class="checkbox"><input type="hidden" data-c="required" data-hidden-zero value="0"><input type="checkbox" data-c="required" value="1"> Required</label>
+        <button type="button" class="btn btn-sm btn-icon btn-danger" data-remove-col title="Remove column"><x-icon name="trash" /></button>
+        <textarea class="textarea col-options" data-c="options_text" rows="3" placeholder="One option per line (or value|Label)" hidden></textarea>
+    </div>
+</template>
+
 <template id="field-template">
     <div class="builder-field" data-row>
         <div class="bf-head">
@@ -86,12 +99,21 @@
 
             @unless ($isData)
             <div class="field span-2" data-file hidden>
-                <label>How many files can be uploaded?</label>
+                <label data-multi-label>How many files can be uploaded?</label>
                 <select class="select" data-n="multiple">
-                    <option value="0">Single file</option>
-                    <option value="1">Multiple files (up to {{ \App\Models\DynamicField::FILE_MAX_FILES }})</option>
+                    <option value="0" data-o-file="Single file" data-o-group="Single entry (just one set of these fields)">Single file</option>
+                    <option value="1" data-o-file="Multiple files (up to {{ \App\Models\DynamicField::FILE_MAX_FILES }})" data-o-group="Multiple entries (user adds as many as needed, up to {{ \App\Models\DynamicField::GROUP_MAX_ROWS }})">Multiple files</option>
                 </select>
-                <span class="hint">With "multiple", the user picks several files or images at once (the app sends data[KEY][] once per file).</span>
+                <span class="hint" data-multi-hint></span>
+            </div>
+            @endunless
+
+            @unless ($isData)
+            <div class="field span-2" data-group hidden>
+                <label>Columns of each entry</label>
+                <div data-cols class="col-list"></div>
+                <div><button type="button" class="btn btn-sm" data-add-col><x-icon name="plus" /> Add column</button></div>
+                <span class="hint">The user adds as many entries (rows) as needed, for example a time range and a summary for every patrol. Up to {{ \App\Models\DynamicField::GROUP_MAX_ROWS }} entries.</span>
             </div>
             @endunless
 
@@ -156,6 +178,9 @@
         empty.style.display = rows.length ? 'none' : '';
         rows.forEach(function (row, i) {
             row.querySelectorAll('[data-n]').forEach(function (el) { el.name = 'fields[' + i + '][' + el.dataset.n + ']'; });
+            row.querySelectorAll('[data-col]').forEach(function (col, j) {
+                col.querySelectorAll('[data-c]').forEach(function (el) { el.name = 'fields[' + i + '][columns][' + j + '][' + el.dataset.c + ']'; });
+            });
             var label = row.querySelector('[data-n=label]').value;
             row.querySelector('[data-title]').textContent = (i + 1) + '. ' + (label || 'New field');
         });
@@ -186,11 +211,44 @@
         var colKnows = col && (col.type === 'relation' || col.type === 'enum');
         row.querySelector('[data-choice]').hidden = !choice;
         var fileBox = row.querySelector('[data-file]');
-        if (fileBox) fileBox.hidden = type !== 'file';
+        if (fileBox) {
+            fileBox.hidden = type !== 'file' && type !== 'group';
+            var kind = type === 'group' ? 'group' : 'file';
+            fileBox.querySelector('[data-multi-label]').textContent = kind === 'group' ? 'Can the user add more than one entry?' : 'How many files can be uploaded?';
+            fileBox.querySelectorAll('option').forEach(function (o) { o.textContent = o.dataset['o' + kind.charAt(0).toUpperCase() + kind.slice(1)]; });
+            fileBox.querySelector('[data-multi-hint]').textContent = kind === 'group'
+                ? 'Multiple: the user gets an "Add entry" button and can add many rows. Single: only one set of fields is shown.'
+                : 'With "multiple", the user picks several files or images at once (the app sends data[KEY][] once per file).';
+        }
+        var groupBox = row.querySelector('[data-group]');
+        if (groupBox) {
+            groupBox.hidden = type !== 'group';
+            // a new "multiple entries" input starts with one empty column to type into
+            if (type === 'group' && !row.querySelector('[data-col]')) addColumn(row, {});
+        }
         row.querySelector('[data-static]').hidden = !(choice && src === 'static');
         row.querySelectorAll('[data-module]').forEach(function (e) { e.hidden = !(choice && src === 'module'); });
         var hint = row.querySelector('[data-static] .hint');
         if (hint) hint.style.display = colKnows ? '' : 'none';
+    }
+
+    var colTpl = document.getElementById('column-template');
+
+    function addColumn(row, data) {
+        var col = colTpl.content.firstElementChild.cloneNode(true);
+        row.querySelector('[data-cols]').appendChild(col);
+        col.querySelectorAll('[data-c]').forEach(function (el) {
+            var v = data[el.dataset.c];
+            if (v === undefined || v === null) return;
+            if (el.type === 'checkbox') el.checked = !!Number(v);
+            else if (!el.hasAttribute('data-hidden-zero')) el.value = v;
+        });
+        var type = col.querySelector('select[data-c=type]'), opts = col.querySelector('[data-c=options_text]');
+        function sync() { opts.hidden = type.value !== 'select'; }
+        type.addEventListener('change', sync); sync();
+        col.querySelector('[data-remove-col]').addEventListener('click', function () { col.remove(); reindex(); });
+        reindex();
+        return col;
     }
 
     function addRow(data) {
@@ -207,6 +265,9 @@
             else if (el.hasAttribute('data-hidden-zero')) return;
             else if (el.dataset.n !== 'filter_column' && el.dataset.n !== 'filter_operator') el.value = v;
         });
+        (data.columns || []).forEach(function (c) { addColumn(row, c); });
+        var addCol = row.querySelector('[data-add-col]');
+        if (addCol) addCol.addEventListener('click', function () { var c = addColumn(row, {}); c.querySelector('[data-c=label]').focus(); });
         toggle(row);
 
         row.addEventListener('input', function () { reindex(); });
