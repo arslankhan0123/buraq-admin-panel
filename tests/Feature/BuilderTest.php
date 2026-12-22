@@ -176,7 +176,7 @@ class BuilderTest extends TestCase
     {
         $this->seed();
         $form = $this->makeForm();
-        $staff = User::factory()->permitted(['forms.view'])->create();
+        $staff = User::factory()->permitted(['forms.view', 'forms.fill'])->create();
 
         $this->actingAs($staff)->get(route('admin.forms.index'))->assertOk();
         $this->get(route('admin.forms.show', $form))->assertOk();
@@ -300,7 +300,7 @@ class BuilderTest extends TestCase
         $this->get(route('admin.forms.submissions.file', [$form, $sub, 'cnic']).'?inline=1')->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
 
         // Users without the "see submissions" permission cannot download it.
-        $staff = User::factory()->permitted(['forms.view'])->create();
+        $staff = User::factory()->permitted(['forms.view', 'forms.fill'])->create();
         $this->actingAs($staff)->get(route('admin.forms.submissions.file', [$form, $sub, 'cnic']))->assertForbidden();
         $this->get(route('admin.forms.submissions.show', [$form, $sub]))->assertForbidden();
 
@@ -629,7 +629,7 @@ class BuilderTest extends TestCase
         $this->post(route('admin.reports.submit', $data), ['data' => []])->assertNotFound();
 
         // Permissions: view lets people fill it, only "see submissions" opens the answers.
-        $staff = User::factory()->permitted(['reports.view'])->create();
+        $staff = User::factory()->permitted(['reports.view', 'reports.fill'])->create();
         $this->actingAs($staff)->get(route('admin.reports.show', $report))->assertOk();
         $this->post(route('admin.reports.submit', $report), ['data' => ['site' => (string) $site->id]])->assertRedirect();
         $this->get(route('admin.reports.submissions', $report))->assertForbidden();

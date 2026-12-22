@@ -5,12 +5,12 @@
 @include('admin.builder._answer-styles')
 <div class="page-head">
     <div>
-        <div class="breadcrumb"><a href="{{ route('admin.'.$module.'.index') }}">{{ ucfirst($module) }}</a> / <a href="{{ route('admin.'.$module.'.show', $item) }}">{{ $item->name }}</a> / <span>Answers</span></div>
+        <div class="breadcrumb"><a href="{{ route('admin.'.$module.'.index') }}">{{ ucfirst($module) }}</a> / @can($module.'.fill')<a href="{{ route('admin.'.$module.'.show', $item) }}">{{ $item->name }}</a>@else<span>{{ $item->name }}</span>@endcan / <span>Answers</span></div>
         <h1>Answers <span class="badge badge-info no-dot" style="vertical-align:middle">{{ number_format($submissions->total()) }}</span></h1>
         <p>{{ $item->name }} · dropdown answers show the current name of the record that was picked.</p>
     </div>
     <div class="flex items-center gap-3 wrap">
-        <a href="{{ route('admin.'.$module.'.show', $item) }}" class="btn"><x-icon name="plus" /> New answer</a>
+        @can($module.'.fill')<a href="{{ route('admin.'.$module.'.show', $item) }}" class="btn"><x-icon name="plus" /> New answer</a>@endcan
         <a href="{{ route('admin.'.$module.'.submissions.export', $item) }}" class="btn"><x-icon name="arrow-right" /> Download CSV</a>
     </div>
 </div>

@@ -17,7 +17,7 @@
 @section('content')
 @include('admin.builder._answer-styles')
 
-<div class="breadcrumb" style="margin-bottom:10px"><a href="{{ route('admin.'.$module.'.index') }}">{{ ucfirst($module) }}</a> / <a href="{{ route('admin.'.$module.'.show', $item) }}">{{ $item->name }}</a> / <a href="{{ route('admin.'.$module.'.submissions', $item) }}">Answers</a> / <span>#{{ $submission->id }}</span></div>
+<div class="breadcrumb" style="margin-bottom:10px"><a href="{{ route('admin.'.$module.'.index') }}">{{ ucfirst($module) }}</a> / @can($module.'.fill')<a href="{{ route('admin.'.$module.'.show', $item) }}">{{ $item->name }}</a>@else<span>{{ $item->name }}</span>@endcan / <a href="{{ route('admin.'.$module.'.submissions', $item) }}">Answers</a> / <span>#{{ $submission->id }}</span></div>
 
 <div class="card ans-hero">
     <span class="ans-avatar">{{ $initials }}</span>
@@ -144,7 +144,7 @@
             <dl class="ans-kv" style="margin:0">
                 <div><dt>Submitted by</dt><dd><strong>{{ $by?->name ?? 'Unknown user' }}</strong>@if ($by?->email)<br><small class="dim">{{ $by->email }}</small>@endif</dd></div>
                 <div><dt>Date</dt><dd>{{ $submission->created_at->format('d M Y, H:i') }}<br><small class="dim">{{ $submission->created_at->diffForHumans() }}</small></dd></div>
-                <div><dt>{{ ucfirst($noun) }}</dt><dd><a href="{{ route('admin.'.$module.'.show', $item) }}">{{ $item->name }}</a></dd></div>
+                <div><dt>{{ ucfirst($noun) }}</dt><dd>@can($module.'.fill')<a href="{{ route('admin.'.$module.'.show', $item) }}">{{ $item->name }}</a>@else{{ $item->name }}@endcan</dd></div>
                 <div>
                     <dt>Completed</dt>
                     <dd>{{ $answered }} of {{ $totalFields }} {{ \Illuminate\Support\Str::plural('field', $totalFields) }}
