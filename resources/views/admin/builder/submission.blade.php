@@ -45,7 +45,7 @@
                 @php
                     $value = $submission->data[$f->key] ?? null;
                     $blank = $value === null || $value === '' || $value === [] || ($f->type === 'file' && ! \App\Models\DynamicField::filesOf($value));
-                    $wide = in_array($f->type, ['textarea', 'file', 'multiselect'], true);
+                    $wide = in_array($f->type, ['textarea', 'file', 'multiselect', 'group'], true);
                 @endphp
                 <div class="ans-field {{ $wide ? 'wide' : '' }}">
                     <div class="ans-label"><span>{{ $f->label }}@if ($f->required) <span class="req">*</span>@endif</span></div>
@@ -55,6 +55,26 @@
 
                     @elseif ($blank)
                         <span class="ans-empty">Not answered</span>
+
+                    @elseif ($f->type === 'group')
+                        @php $entryCols = $f->columnList(); @endphp
+                        <div class="dim" style="margin-bottom:8px;font-size:13px">{{ count($value) }} {{ \Illuminate\Support\Str::plural('entry', count($value)) }}</div>
+                        <div class="ans-entries-wrap">
+                            <table class="ans-entries">
+                                <thead><tr><th>#</th>@foreach ($entryCols as $c)<th>{{ $c['label'] }}</th>@endforeach</tr></thead>
+                                <tbody>
+                                @foreach ($value as $n => $entry)
+                                    <tr>
+                                        <td class="no" data-label="#">{{ $n + 1 }}</td>
+                                        @foreach ($entryCols as $c)
+                                            @php $text = $f->cellText($c, $entry[$c['key']] ?? null); @endphp
+                                            <td data-label="{{ $c['label'] }}">@if ($text === '')<span class="dim">—</span>@else{!! nl2br(e($text)) !!}@endif</td>
+                                        @endforeach
+                                    </tr>
+                                @endforeach
+                                </tbody>
+                            </table>
+                        </div>
 
                     @elseif ($f->type === 'file')
                         @php $files = \App\Models\DynamicField::filesOf($value); @endphp

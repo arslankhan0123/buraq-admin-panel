@@ -39,7 +39,9 @@ class FormController extends Controller
                 'type' => $f->type,
                 'required' => $f->required,
                 // file inputs only: true = the app may send several files in data[KEY][]
-                'multiple' => $f->isMultiFile(),
+                'multiple' => $f->isMultiFile() || ($f->type === 'group' && $f->multiple),
+                // "group" inputs only: the columns of each entry (key, label, type, required, options)
+                'columns' => $f->isGroup() ? collect($f->columnList())->map(fn ($c) => ['key' => $c['key'], 'label' => $c['label'], 'type' => $c['type'], 'required' => (bool) $c['required'], 'options' => $c['type'] === 'select' ? collect(DynamicField::columnChoices($c))->map(fn ($l, $v) => ['value' => (string) $v, 'label' => $l])->values() : null])->values() : null,
                 'placeholder' => $f->placeholder,
                 'help' => $f->help,
                 // Read from the database on every call, so new records appear straight away.

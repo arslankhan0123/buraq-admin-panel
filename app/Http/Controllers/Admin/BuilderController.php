@@ -93,6 +93,10 @@ class BuilderController extends Controller
 
         $fields = old('fields', $item->fields->map(fn (DynamicField $f) => [
             'id' => $f->id, 'label' => $f->label, 'type' => $f->type, 'required' => $f->required ? 1 : 0, 'multiple' => $f->multiple ? 1 : 0,
+            'columns' => collect($f->columns ?? [])->map(fn ($c) => [
+                'uid' => $c['key'], 'label' => $c['label'], 'type' => $c['type'], 'required' => ! empty($c['required']) ? 1 : 0,
+                'options_text' => collect($c['options'] ?? [])->map(fn ($o) => $o['value'] === $o['label'] ? $o['label'] : $o['value'].'|'.$o['label'])->implode("\n"),
+            ])->all(),
             'placeholder' => $f->placeholder, 'help' => $f->help, 'options_source' => $f->options_source,
             'options_text' => collect($f->options ?? [])->map(fn ($o) => $o['value'] === $o['label'] ? $o['label'] : $o['value'].'|'.$o['label'])->implode("\n"),
             'source_module' => $f->source_module, 'only_active' => $f->only_active ? 1 : 0,
@@ -135,6 +139,12 @@ class BuilderController extends Controller
             'fields.*.type' => ['required', Rule::in($types)],
             'fields.*.required' => ['nullable', 'boolean'],
             'fields.*.multiple' => ['nullable', 'boolean'],
+            'fields.*.columns' => ['nullable', 'array', 'max:'.DynamicField::GROUP_MAX_COLUMNS],
+            'fields.*.columns.*.uid' => ['nullable', 'string', 'max:60'],
+            'fields.*.columns.*.label' => ['required', 'string', 'max:80'],
+            'fields.*.columns.*.type' => ['required', Rule::in(array_keys(DynamicField::COLUMN_TYPES))],
+            'fields.*.columns.*.required' => ['nullable', 'boolean'],
+            'fields.*.columns.*.options_text' => ['nullable', 'string', 'max:3000'],
             'fields.*.placeholder' => ['nullable', 'string', 'max:190'],
             'fields.*.help' => ['nullable', 'string', 'max:190'],
             'fields.*.options_source' => ['nullable', Rule::in(['static', 'module'])],
@@ -163,11 +173,12 @@ class BuilderController extends Controller
                 'label' => trim($f['label']),
                 'type' => $f['type'],
                 'required' => (bool) ($f['required'] ?? false),
-                'multiple' => $f['type'] === 'file' && (bool) ($f['multiple'] ?? false),
+                'multiple' => in_array($f['type'], ['file', 'group'], true) && (bool) ($f['multiple'] ?? false),
                 'placeholder' => $f['placeholder'] ?? null,
                 'help' => $f['help'] ?? null,
                 'options_source' => 'static',
                 'options' => null,
+                'columns' => null,
                 'source_module' => null,
                 'only_active' => (bool) ($f['only_active'] ?? true),
                 'filter_column' => null,
@@ -196,6 +207,10 @@ class BuilderController extends Controller
                     $row['filter_column'] = $col;
                     $row['filter_operator'] = $op;
                 }
+            }
+
+            if ($row['type'] === 'group') {
+                $row = $this->fillColumns($row, $f, $i, $errors);
             }
 
             if ($row['type'] === 'select' || $row['type'] === 'multiselect') {
@@ -241,9 +256,16 @@ class BuilderController extends Controller
             $field->forceFill(['key' => '~'.$field->id])->saveQuietly();
         }
 
+        $nested = []; // field key => [old column key => new column key]
+
         foreach ($rows as $row) {
             $id = $row['_id'];
-            unset($row['_id']);
+            $colRenames = $row['_col_renames'] ?? [];
+            unset($row['_id'], $row['_col_renames']);
+
+            if ($colRenames) {
+                $nested[$row['key']] = $colRenames;
+            }
 
             if ($id && $existing->has($id)) {
                 $existing[$id]->update($row);
@@ -264,17 +286,72 @@ class BuilderController extends Controller
             }
         }
 
-        if ($renames && ! $item->isData()) {
-            $item->submissions()->lazyById(200)->each(function (DynamicSubmission $s) use ($renames) {
+        if (($renames || $nested) && ! $item->isData()) {
+            $item->submissions()->lazyById(200)->each(function (DynamicSubmission $s) use ($renames, $nested) {
                 $new = [];
                 foreach ((array) $s->data as $k => $v) {
-                    $new[$renames[$k] ?? $k] = $v;
+                    $key = $renames[$k] ?? $k;
+                    // A renamed column inside the entries of a "multiple entries" input.
+                    if (isset($nested[$key]) && is_array($v)) {
+                        $v = array_map(function ($entry) use ($nested, $key) {
+                            $out = [];
+                            foreach ((array) $entry as $col => $cell) {
+                                $out[$nested[$key][$col] ?? $col] = $cell;
+                            }
+
+                            return $out;
+                        }, $v);
+                    }
+                    $new[$key] = $v;
                 }
                 if ($new !== $s->data) {
                     $s->forceFill(['data' => $new])->saveQuietly();
                 }
             });
         }
+    }
+
+    /**
+     * The columns of a "multiple entries" input. A column's key follows its label (unique inside the input);
+     * the old key travels in "uid" so answers already collected can be renamed with it.
+     */
+    protected function fillColumns(array $row, array $f, int $i, array &$errors): array
+    {
+        $columns = [];
+        $used = [];
+        $renames = [];
+
+        foreach (array_values($f['columns'] ?? []) as $j => $col) {
+            $key = Str::limit(Str::slug($col['label'], '_') ?: 'column', 40, '');
+            $base = $key;
+            for ($n = 2; in_array($key, $used, true); $n++) {
+                $key = "{$base}_{$n}";
+            }
+            $used[] = $key;
+
+            $options = null;
+            if ($col['type'] === 'select') {
+                $options = $this->parseOptions($col['options_text'] ?? '');
+                if (count($options) < 1) {
+                    $errors["fields.$i.columns.$j.options_text"] = 'Add at least one option (one per line).';
+                }
+            }
+
+            if (! empty($col['uid']) && $col['uid'] !== $key) {
+                $renames[$col['uid']] = $key;
+            }
+
+            $columns[] = ['key' => $key, 'label' => trim($col['label']), 'type' => $col['type'], 'required' => (bool) ($col['required'] ?? false), 'options' => $options];
+        }
+
+        if (! $columns) {
+            $errors["fields.$i.columns"] = 'Add at least one column.';
+        }
+
+        $row['columns'] = $columns;
+        $row['_col_renames'] = $renames;
+
+        return $row;
     }
 
     /** Works out where a dropdown gets its options from. */
@@ -378,6 +455,12 @@ class BuilderController extends Controller
                 $input[$field->key] = [$input[$field->key]];
             }
 
+            if ($field->isGroup()) {
+                // Empty entries are dropped first, so "required" means at least one real entry.
+                $input[$field->key] = $field->prepareRows($input[$field->key] ?? null);
+                $rules += $field->cellRules();
+            }
+
             $rules["data.{$field->key}"] = $field->rules();
             if ($field->type === 'multiselect' || $field->isMultiFile()) {
                 $rules["data.{$field->key}.*"] = $field->itemRules();
@@ -385,7 +468,13 @@ class BuilderController extends Controller
         }
 
         $validator = Validator::make(['data' => $input], $rules);
-        $validator->setAttributeNames($form->fields->mapWithKeys(fn ($f) => ["data.{$f->key}" => $f->label])->all());
+        $names = $form->fields->mapWithKeys(fn ($f) => ["data.{$f->key}" => $f->label])->all();
+        foreach ($form->fields->filter->isGroup() as $g) {
+            foreach ($g->columnList() as $col) {
+                $names["data.{$g->key}.*.{$col['key']}"] = $g->label.' – '.$col['label'];
+            }
+        }
+        $validator->setAttributeNames($names);
         $validator->validate();
 
         return $form->fields->mapWithKeys(function ($f) use ($input, $form) {

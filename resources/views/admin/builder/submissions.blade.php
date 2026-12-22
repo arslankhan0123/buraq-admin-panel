@@ -42,6 +42,8 @@
                                         @if (count($files) > 1){{ count($files) }} files@else{{ pathinfo($files[0]['name'] ?? '', PATHINFO_EXTENSION) ?: 'file' }} · {{ \Illuminate\Support\Str::limit(pathinfo($files[0]['name'] ?? '', PATHINFO_FILENAME), 18) }}@endif
                                     </a>
                                 @else<span class="dim">—</span>@endif
+                            @elseif ($f->type === 'group')
+                                @if (empty($v))<span class="dim">—</span>@else<a class="ans-chip" href="{{ $viewUrl }}">{{ count($v) }} {{ \Illuminate\Support\Str::plural('entry', count($v)) }}</a>@endif
                             @elseif ($f->type === 'checkbox')
                                 <span class="badge {{ $v ? 'badge-success' : 'badge-muted' }}">{{ $v ? 'Yes' : 'No' }}</span>
                             @elseif ($f->type === 'select' || $f->type === 'multiselect')

@@ -148,7 +148,7 @@ The form with its inputs under `data.form`:
 ] } } }
 ```
 
-Input types: `text`, `textarea`, `number`, `email`, `date`, `select`, `multiselect`, `checkbox`, `file`.
+Input types: `text`, `textarea`, `number`, `email`, `date`, `select`, `multiselect`, `checkbox`, `file`, `group`.
 Dropdown `options` are read from the database on **every request**: when a dropdown reads from a module (users, companies, sites), a record added later appears without changing the form.
 
 ### POST `/forms/{id}/submissions`
@@ -156,6 +156,10 @@ Body: `{ "data": { "<key>": value } }`. Dropdowns take the option `value`, multi
 For a `file` input send the request as `multipart/form-data` (jpg, png, gif, webp, pdf, doc/docx, xls/xlsx, csv, txt, zip; max 10 MB each). The field description has `"multiple": false|true`:
 - `multiple: false` → one file, part name `data[<key>]`.
 - `multiple: true` → up to 10 files, repeat the part name `data[<key>][]` once per file (a single file is accepted too). Each file is checked on its own; errors come back as `errors["data.<key>.0"]`, `data.<key>.1`, …
+A `group` input (a table of entries, e.g. one row per patrol) lists its `columns` (`key`, `label`, `type` text / textarea / number / date / time / select, `required`, `options`). Send a list of entries, as JSON
+`{"data": {"patrol_entries": [{"time_range": "19:00-20:00", "summary": "patrol completed"}, {"time_range": "20:00-21:00"}]}}`
+or as form-data `data[patrol_entries][0][time_range]`, `data[patrol_entries][0][summary]`, `data[patrol_entries][1][time_range]`, ... (up to 100 entries when `multiple` is `true`; only one entry when `multiple` is `false`; `time` columns as `HH:MM`). Completely empty entries are ignored; a required group needs at least one entry. Cell errors come back as `errors["data.patrol_entries.0.time_range"]`.
+
 `201` on success (`data.submission.id`); `422` with `errors["data.<key>"]` when something is missing or not an allowed option.
 
 ## Reports (dynamic)
