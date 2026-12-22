@@ -96,4 +96,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
         Route::put('settings/smtp', [Admin\SettingsController::class, 'updateSmtp'])->name('settings.smtp.update');
         Route::post('settings/smtp/test', [Admin\SettingsController::class, 'testSmtp'])->name('settings.smtp.test');
     });
+
+    Route::middleware('can:settings.maintenance')->group(function () {
+        Route::get('settings/maintenance', [Admin\SettingsController::class, 'maintenance'])->name('settings.maintenance');
+        Route::post('settings/maintenance/{command}', [Admin\SettingsController::class, 'runCommand'])->name('settings.maintenance.run');
+    });
 });

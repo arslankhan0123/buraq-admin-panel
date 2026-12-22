@@ -512,3 +512,12 @@ code, .mono { font-family: var(--mono); font-size: .92em; }
 .topbar-right .btn-icon.is-active { background: var(--accent-soft, rgba(20,184,166,.15)); color: var(--accent, #14b8a6); }
 .topbar-logout { margin: 0; display: flex; }
 .topbar-logout .btn-icon:hover { color: #f87171; }
+
+/* Settings → Maintenance */
+.maint-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.maint-list { display: grid; gap: 4px; }
+.maint-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.maint-item:last-child { border-bottom: 0; }
+.maint-item small { display: block; margin-top: 2px; }
+.cmd-output { margin: 0; padding: 14px; border-radius: 10px; background: rgba(0,0,0,.35); border: 1px solid var(--border); font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; max-height: 360px; overflow: auto; }
+@media (max-width: 900px) { .maint-grid { grid-template-columns: 1fr; } }
