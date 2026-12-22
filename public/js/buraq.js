@@ -41,3 +41,42 @@
         });
     });
 })();
+
+/* File inputs: highlight while dragging over, and list what was picked (with image thumbnails). */
+(function () {
+    function size(b) { return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+    function render(input) {
+        var box = input.parentNode.querySelector(':scope > .file-picked');
+        if (!box) { box = document.createElement('div'); box.className = 'file-picked'; input.insertAdjacentElement('afterend', box); }
+        box.innerHTML = '';
+        var files = Array.prototype.slice.call(input.files || []);
+        files.forEach(function (f, i) {
+            var item = document.createElement('div'); item.className = 'file-item';
+            var thumb;
+            if (f.type.indexOf('image/') === 0) { thumb = document.createElement('img'); thumb.src = URL.createObjectURL(f); thumb.onload = function () { URL.revokeObjectURL(thumb.src); }; }
+            else { thumb = document.createElement('span'); thumb.textContent = (f.name.split('.').pop() || 'file').slice(0, 4); }
+            thumb.className = 'thumb';
+            var meta = document.createElement('div'); meta.className = 'meta';
+            var name = document.createElement('strong'); name.textContent = f.name;
+            var small = document.createElement('small'); small.textContent = size(f.size);
+            meta.appendChild(name); meta.appendChild(small);
+            item.appendChild(thumb); item.appendChild(meta);
+            if (i === 0) {
+                var clear = document.createElement('button'); clear.type = 'button'; clear.className = 'file-clear';
+                clear.textContent = files.length > 1 ? 'Clear all' : 'Remove';
+                clear.addEventListener('click', function () { input.value = ''; render(input); });
+                item.appendChild(clear);
+            }
+            box.appendChild(item);
+        });
+    }
+    document.addEventListener('change', function (e) {
+        if (e.target.matches && e.target.matches('input[type="file"].input')) render(e.target);
+    });
+    ['dragenter', 'dragover'].forEach(function (t) {
+        document.addEventListener(t, function (e) { if (e.target.matches && e.target.matches('input[type="file"].input')) e.target.classList.add('is-drag'); });
+    });
+    ['dragleave', 'drop'].forEach(function (t) {
+        document.addEventListener(t, function (e) { if (e.target.matches && e.target.matches('input[type="file"].input')) e.target.classList.remove('is-drag'); });
+    });
+})();

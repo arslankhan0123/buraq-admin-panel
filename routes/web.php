@@ -5,6 +5,10 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\HomeController;
 use Illuminate\Support\Facades\Route;
 
+// Company logo and favicon (Settings → Company details)
+Route::get('brand/logo', [\App\Http\Controllers\BrandController::class, 'logo'])->name('brand.logo');
+Route::get('brand/favicon', [\App\Http\Controllers\BrandController::class, 'favicon'])->name('brand.favicon');
+
 // Public landing page
 Route::get('/', HomeController::class)->name('home');
 
@@ -95,6 +99,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
         Route::get('settings/smtp', [Admin\SettingsController::class, 'smtp'])->name('settings.smtp');
         Route::put('settings/smtp', [Admin\SettingsController::class, 'updateSmtp'])->name('settings.smtp.update');
         Route::post('settings/smtp/test', [Admin\SettingsController::class, 'testSmtp'])->name('settings.smtp.test');
+    });
+
+    Route::middleware('can:settings.company')->group(function () {
+        Route::get('settings/company', [Admin\SettingsController::class, 'company'])->name('settings.company');
+        Route::put('settings/company', [Admin\SettingsController::class, 'updateCompany'])->name('settings.company.update');
     });
 
     Route::middleware('can:settings.maintenance')->group(function () {

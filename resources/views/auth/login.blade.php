@@ -2,15 +2,15 @@
 <html lang="en" data-theme="dark">
 <head>
     @include('partials.theme-head')
-    <title>Sign in · {{ config('app.name') }}</title>
+    <title>Sign in · {{ \App\Support\CompanyProfile::name() }}</title>
 </head>
 <body>
 <div class="ai-bg"></div>
 <div class="auth-wrap">
     <div class="auth-side">
         <a href="{{ route('home') }}" class="brand" style="padding:0">
-            <span class="brand-logo"><x-icon name="logo" /></span>
-            <span class="brand-name">{{ config('app.name') }}</span>
+            @include('partials.brand-logo')
+            <span class="brand-name">{{ \App\Support\CompanyProfile::name() }}</span>
         </a>
         <div>
             <h2>Welcome back to your <span class="gradient-text">AI-ready</span> control center.</h2>
@@ -21,7 +21,7 @@
                 <div><x-icon name="zap" /> Live location tracking from the mobile app</div>
             </div>
         </div>
-        <small class="dim">© {{ date('Y') }} {{ config('app.name') }}</small>
+        <small class="dim">© {{ date('Y') }} {{ \App\Support\CompanyProfile::name() }}</small>
     </div>
 
     <div class="auth-form">
