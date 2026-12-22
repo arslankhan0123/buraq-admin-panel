@@ -28,6 +28,10 @@
             <x-field name="name" label="Name" :value="$item->name" required span />
             <x-field name="description" label="Description" type="textarea" :value="$item->description" span />
             <x-field name="status" label="Status" :value="$item->status" :options="['active' => 'Active', 'inactive' => 'Inactive']" required />
+            @unless ($isData)
+                <x-field name="needs_approval" label="Approval" :value="$item->needs_approval ? 1 : 0" :options="['0' => 'Not needed', '1' => 'Needs approval']"
+                         hint="With approval, every answer waits as “Pending” until someone who can see the submissions approves or denies it." />
+            @endunless
             @if ($isData)
                 <x-field name="data_source" label="Report on" :value="$dataSource" :options="$sourceOptions" required id="data_source"
                          hint="Which module's records the report lists." />
@@ -98,6 +102,14 @@
             </select></div>
 
             @unless ($isData)
+            <div class="field span-2" data-filled-by hidden>
+                <label>Who fills this in?</label>
+                <select class="select" data-n="filled_by">
+                    <option value="user">The person submitting</option>
+                    <option value="approver">The approver, while approving</option>
+                </select>
+                <span class="hint">The decision, the approver’s name, the date and a note are always saved, so they need no input of their own.</span>
+            </div>
             <div class="field span-2" data-file hidden>
                 <label data-multi-label>How many files can be uploaded?</label>
                 <select class="select" data-n="multiple">
@@ -232,6 +244,13 @@
         if (hint) hint.style.display = colKnows ? '' : 'none';
     }
 
+    // "Who fills this in?" only matters while the form needs approval.
+    var approval = document.getElementById('f_needs_approval');
+    function syncApproval() {
+        holder.querySelectorAll('[data-filled-by]').forEach(function (el) { el.hidden = !approval || approval.value !== '1'; });
+    }
+    if (approval) approval.addEventListener('change', syncApproval);
+
     var colTpl = document.getElementById('column-template');
 
     function addColumn(row, data) {
@@ -269,6 +288,7 @@
         var addCol = row.querySelector('[data-add-col]');
         if (addCol) addCol.addEventListener('click', function () { var c = addColumn(row, {}); c.querySelector('[data-c=label]').focus(); });
         toggle(row);
+        syncApproval();
 
         row.addEventListener('input', function () { reindex(); });
         row.querySelector('[data-n=type]').addEventListener('change', function () { toggle(row); });

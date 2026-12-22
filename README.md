@@ -28,6 +28,8 @@ There is **no register route** — an admin (or a user allowed to add users) cre
 
 An input of type **Multiple entries (table)** lets the person add as many rows as needed, each with the columns you define (text, long text, number, date, time, dropdown), for example a time range and a summary for every patrol. Answers show the rows as a table; the app sends them as `data[key][0][column]` or a JSON list. A file input can be set to **single** or **multiple** files (up to 10 per answer); the mobile app sends many files as `data[key][]`. Uploaded files (max 10 MB each; images, PDF, Office files, csv, txt, zip) are stored privately in `storage/app/private/dynamic/` and can only be downloaded from the Answers page by users with the *See submissions* permission. If uploads fail, raise `upload_max_filesize` and `post_max_size` in `php.ini` (PHP defaults to 2 MB).
 
+**Approval**: set *Approval* to *Needs approval* on a form or report form. Every answer then waits as *Pending* until a user who can see the submissions (*See submissions* permission) approves or denies it under *Answers*. An input can be marked *The approver, while approving*: the person submitting never sees it. The decision, who took it, when, and a note are always saved.
+
 **Dropdown options** come from either a list you type (`Label` or `value|Label`, one per line) or an **existing module**. Module dropdowns are read from the database every time the form is shown, so a user, company or site added tomorrow appears by itself. Only active records are listed unless you untick *Only active records*; old answers keep showing the record's current name.
 
 To make another module available to dropdowns and reports, add it to `App\Support\Builder\Sources::definitions()`.

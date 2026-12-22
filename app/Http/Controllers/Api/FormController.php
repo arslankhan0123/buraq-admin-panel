@@ -6,10 +6,12 @@ use App\Http\Controllers\Admin\BuilderController;
 use App\Http\Controllers\Controller;
 use App\Models\DynamicField;
 use App\Models\DynamicForm;
+use App\Models\DynamicSubmission;
 use App\Support\ApiResponse;
 use App\Support\Builder\ReportRunner;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /** Dynamic forms and reports for the mobile app. */
 class FormController extends Controller
@@ -30,10 +32,13 @@ class FormController extends Controller
             'description' => $form->description,
             // 'fill' = filled in and submitted (forms, report forms); 'data' = run with filters
             'kind' => $form->isData() ? 'data' : 'fill',
+            // true = an answer starts as "pending" and is approved or denied in the admin panel
+            'needs_approval' => (bool) $form->needs_approval,
         ];
 
         if ($withFields) {
-            $out['fields'] = $form->fields->map(fn (DynamicField $f) => [
+            // Inputs meant for the approver are not listed: the app must not show them.
+            $out['fields'] = $form->userFields()->map(fn (DynamicField $f) => [
                 'key' => $f->key,
                 'label' => $f->label,
                 'type' => $f->type,
@@ -89,10 +94,50 @@ class FormController extends Controller
             return ApiResponse::error('This report lists data and cannot be submitted. Use /reports/{id}/run.', 'not_fillable', 422);
         }
 
-        $clean = $this->builder->validateSubmission($form, $this->builder->answers($request));
-        $submission = $form->submissions()->create(['user_id' => $request->user()->id, 'data' => $clean]);
+        $submission = $this->builder->storeSubmission($form, $request->user()->id, $this->builder->answers($request));
 
-        return ApiResponse::success('Submitted.', ['submission' => ['id' => $submission->id]], 201);
+        return ApiResponse::success($form->needs_approval ? 'Sent for approval.' : 'Submitted.', ['submission' => ['id' => $submission->id, 'status' => $submission->status]], 201);
+    }
+
+    /** GET /api/forms/{id}/submissions?status=&per_page=: the signed-in user's own answers and their approval status. */
+    public function mySubmissions(Request $request, int $id): JsonResponse
+    {
+        return $this->own($request, 'form', $id);
+    }
+
+    /** GET /api/reports/{id}/submissions: the same for a report form. */
+    public function myReportSubmissions(Request $request, int $id): JsonResponse
+    {
+        return $this->own($request, 'report', $id);
+    }
+
+    protected function own(Request $request, string $type, int $id): JsonResponse
+    {
+        $request->validate([
+            'status' => ['nullable', Rule::in(array_keys(DynamicSubmission::STATUSES))],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+        $form = $this->find($type, $id);
+        $page = $form->submissions()->where('user_id', $request->user()->id)->with('reviewer:id,name')
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->query('status')))
+            ->latest('id')->paginate($request->integer('per_page', 25))->withQueryString();
+
+        return ApiResponse::list('Submissions fetched.', 'submissions', $page->getCollection()->map(fn (DynamicSubmission $s) => [
+            'id' => $s->id,
+            'status' => $s->status,
+            'submitted_at' => $s->created_at->toIso8601String(),
+            'reviewed_by' => $s->reviewer?->name,
+            'reviewed_at' => $s->reviewed_at?->toIso8601String(),
+            'review_note' => $s->review_note,
+            'answers' => $this->readable($form->userFields(), $s),
+            'approver_answers' => $s->reviewed_at ? $this->readable($form->approverFields(), $s) : [],
+        ]), $page);
+    }
+
+    /** Answers as text: dropdowns show their label, files their name. */
+    protected function readable(iterable $fields, DynamicSubmission $s): array
+    {
+        return collect($fields)->map(fn (DynamicField $f) => ['key' => $f->key, 'label' => $f->label, 'value' => $f->display($s->data[$f->key] ?? null)])->values()->all();
     }
 
     /** GET /api/reports */

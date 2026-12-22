@@ -192,7 +192,7 @@ class MobileApiTest extends TestCase
         $this->assertSame(31.5204, $byEmail['Sara']['location']['latitude']);
         $this->assertTrue($byEmail['Sara']['location']['online']);
         $this->assertSame(55, $byEmail['Sara']['location']['battery']);
-        $this->assertNull($byEmail['Master Admin']['location']);
+        $this->assertFalse($byEmail->has('Master Admin'), 'master admins are not listed');
 
         $this->getJson(route('admin.locations.trail', $sara->id))->assertOk()->assertJsonCount(1, 'points');
     }

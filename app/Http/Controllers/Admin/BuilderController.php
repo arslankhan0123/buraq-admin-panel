@@ -8,6 +8,7 @@ use App\Models\DynamicForm;
 use App\Models\DynamicSubmission;
 use App\Support\Builder\ReportRunner;
 use App\Support\Builder\Sources;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -57,7 +58,7 @@ class BuilderController extends Controller
         $type = $this->type($request);
 
         $items = DynamicForm::where('type', $type)
-            ->withCount(['fields', 'submissions'])
+            ->withCount(['fields', 'submissions', 'submissions as pending_count' => fn ($q) => $q->where('status', DynamicSubmission::PENDING)])
             ->when($request->filled('q'), fn ($q) => $q->where('name', 'like', '%'.$request->string('q').'%'))
             ->latest()->paginate(12)->withQueryString();
 
@@ -92,7 +93,7 @@ class BuilderController extends Controller
         $item = $this->owned($request, $dynamic)->load('fields');
 
         $fields = old('fields', $item->fields->map(fn (DynamicField $f) => [
-            'id' => $f->id, 'label' => $f->label, 'type' => $f->type, 'required' => $f->required ? 1 : 0, 'multiple' => $f->multiple ? 1 : 0,
+            'id' => $f->id, 'label' => $f->label, 'type' => $f->type, 'required' => $f->required ? 1 : 0, 'filled_by' => $f->filled_by, 'multiple' => $f->multiple ? 1 : 0,
             'columns' => collect($f->columns ?? [])->map(fn ($c) => [
                 'uid' => $c['key'], 'label' => $c['label'], 'type' => $c['type'], 'required' => ! empty($c['required']) ? 1 : 0,
                 'options_text' => collect($c['options'] ?? [])->map(fn ($o) => $o['value'] === $o['label'] ? $o['label'] : $o['value'].'|'.$o['label'])->implode("\n"),
@@ -133,11 +134,13 @@ class BuilderController extends Controller
             'name' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string', 'max:1000'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
+            'needs_approval' => ['nullable', 'boolean'],
             'fields' => [$isReport ? 'nullable' : 'required', 'array', 'max:60'],
             'fields.*.label' => ['required', 'string', 'max:120'],
             'fields.*.id' => ['nullable', 'integer'],
             'fields.*.type' => ['required', Rule::in($types)],
             'fields.*.required' => ['nullable', 'boolean'],
+            'fields.*.filled_by' => ['nullable', Rule::in(['user', 'approver'])],
             'fields.*.multiple' => ['nullable', 'boolean'],
             'fields.*.columns' => ['nullable', 'array', 'max:'.DynamicField::GROUP_MAX_COLUMNS],
             'fields.*.columns.*.uid' => ['nullable', 'string', 'max:60'],
@@ -162,6 +165,7 @@ class BuilderController extends Controller
 
         $data = $request->validate($rules);
 
+        $needsApproval = ! $isReport && (bool) ($data['needs_approval'] ?? false);
         $errors = [];
         $source = $isReport ? $data['data_source'] : null;
         $sourceColumns = $source ? Sources::columns($source) : [];
@@ -173,6 +177,7 @@ class BuilderController extends Controller
                 'label' => trim($f['label']),
                 'type' => $f['type'],
                 'required' => (bool) ($f['required'] ?? false),
+                'filled_by' => $needsApproval ? ($f['filled_by'] ?? 'user') : 'user',
                 'multiple' => in_array($f['type'], ['file', 'group'], true) && (bool) ($f['multiple'] ?? false),
                 'placeholder' => $f['placeholder'] ?? null,
                 'help' => $f['help'] ?? null,
@@ -220,6 +225,10 @@ class BuilderController extends Controller
             $rows[] = $row;
         }
 
+        if ($needsApproval && ! in_array('user', array_column($rows, 'filled_by'), true)) {
+            $errors['fields'] = 'Add at least one input that the person submitting fills in.';
+        }
+
         if ($errors) {
             throw ValidationException::withMessages($errors);
         }
@@ -228,11 +237,17 @@ class BuilderController extends Controller
             'name' => $data['name'],
             'description' => $data['description'] ?? null,
             'status' => $data['status'],
+            'needs_approval' => $needsApproval,
             'data_source' => $source,
             'columns' => $isReport ? array_values(array_intersect(array_keys($sourceColumns), $data['columns'])) : null,
         ])->save();
 
         $this->syncFields($item, $rows);
+
+        // Approval switched on for a form that already has answers: those wait for a decision too.
+        if ($needsApproval) {
+            $item->submissions()->whereNull('status')->update(['status' => DynamicSubmission::PENDING]);
+        }
 
         return $item;
     }
@@ -420,7 +435,11 @@ class BuilderController extends Controller
             return $this->run($request, $item);
         }
 
-        return view('admin.builder.fill', ['item' => $item]);
+        return view('admin.builder.fill', [
+            'item' => $item,
+            // so that people without access to the answers still see what became of their requests
+            'mine' => $item->needs_approval ? $item->submissions()->where('user_id', Auth::id())->with('reviewer:id,name')->latest('id')->limit(10)->get() : collect(),
+        ]);
     }
 
     public function submit(Request $request, DynamicForm $dynamic): RedirectResponse
@@ -428,11 +447,19 @@ class BuilderController extends Controller
         $item = $this->owned($request, $dynamic)->load('fields');
         abort_unless($item->isActive() && ! $item->isData(), 404);
 
-        $clean = $this->validateSubmission($item, $this->answers($request));
+        $this->storeSubmission($item, Auth::id(), $this->answers($request));
 
-        $item->submissions()->create(['user_id' => Auth::id(), 'data' => $clean]);
+        return redirect()->route('admin.'.$item->module().'.show', $item)->with('success', $item->needs_approval ? 'Sent for approval.' : 'Submitted. Thank you!');
+    }
 
-        return redirect()->route('admin.'.$item->module().'.show', $item)->with('success', 'Submitted. Thank you!');
+    /** Validates and saves one set of answers (shared with the mobile API). Inputs meant for the approver are ignored. */
+    public function storeSubmission(DynamicForm $form, int $userId, array $input): DynamicSubmission
+    {
+        return $form->submissions()->create([
+            'user_id' => $userId,
+            'data' => $this->validateFields($form, $form->userFields(), $input),
+            'status' => $form->needs_approval ? DynamicSubmission::PENDING : null,
+        ]);
     }
 
     /** The answers of a request: text inputs and uploaded files together. */
@@ -442,14 +469,15 @@ class BuilderController extends Controller
     }
 
     /**
-     * Validates one answer set against the form (shared with the mobile API).
+     * Validates a set of answers against the given inputs of a form and stores its files.
      *
+     * @param  Collection<int, DynamicField>  $fields
      * @return array<string, mixed>
      */
-    public function validateSubmission(DynamicForm $form, array $input): array
+    protected function validateFields(DynamicForm $form, Collection $fields, array $input): array
     {
         $rules = [];
-        foreach ($form->fields as $field) {
+        foreach ($fields as $field) {
             // One file sent to a "multiple files" input is simply a list of one.
             if ($field->isMultiFile() && ($input[$field->key] ?? null) instanceof UploadedFile) {
                 $input[$field->key] = [$input[$field->key]];
@@ -468,8 +496,8 @@ class BuilderController extends Controller
         }
 
         $validator = Validator::make(['data' => $input], $rules);
-        $names = $form->fields->mapWithKeys(fn ($f) => ["data.{$f->key}" => $f->label])->all();
-        foreach ($form->fields->filter->isGroup() as $g) {
+        $names = $fields->mapWithKeys(fn ($f) => ["data.{$f->key}" => $f->label])->all();
+        foreach ($fields->filter->isGroup() as $g) {
             foreach ($g->columnList() as $col) {
                 $names["data.{$g->key}.*.{$col['key']}"] = $g->label.' – '.$col['label'];
             }
@@ -477,7 +505,7 @@ class BuilderController extends Controller
         $validator->setAttributeNames($names);
         $validator->validate();
 
-        return $form->fields->mapWithKeys(function ($f) use ($input, $form) {
+        return $fields->mapWithKeys(function ($f) use ($input, $form) {
             $value = $input[$f->key] ?? null;
 
             if ($f->type === 'file') {
@@ -508,9 +536,15 @@ class BuilderController extends Controller
     {
         $item = $this->owned($request, $dynamic)->load('fields');
 
-        $submissions = $item->submissions()->with('user:id,name')->latest()->paginate(20)->withQueryString();
+        // Forms with approval can be filtered: ?status=pending|approved|denied
+        $status = $item->needs_approval && isset(DynamicSubmission::STATUSES[$request->query('status')]) ? $request->query('status') : null;
+        $counts = $item->needs_approval ? $item->submissions()->toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status') : collect();
 
-        return view('admin.builder.submissions', compact('item', 'submissions'));
+        $submissions = $item->submissions()->with('user:id,name')
+            ->when($status, fn ($q) => $q->where('status', $status))
+            ->latest()->paginate(20)->withQueryString();
+
+        return view('admin.builder.submissions', compact('item', 'submissions', 'status', 'counts'));
     }
 
     public function exportSubmissions(Request $request, DynamicForm $dynamic): StreamedResponse
@@ -518,10 +552,11 @@ class BuilderController extends Controller
         $item = $this->owned($request, $dynamic)->load('fields');
 
         return $this->csv($item->name.'-submissions', function ($out) use ($item) {
-            fputcsv($out, array_merge(['Submitted at', 'Submitted by'], $item->fields->pluck('label')->all()));
-            $item->submissions()->with('user:id,name')->latest()->lazy(500)->each(function ($s) use ($out, $item) {
+            fputcsv($out, array_merge(['Submitted at', 'Submitted by'], $item->needs_approval ? ['Status', 'Decided by', 'Decided at', 'Note'] : [], $item->fields->pluck('label')->all()));
+            $item->submissions()->with('user:id,name', 'reviewer:id,name')->latest()->lazy(500)->each(function ($s) use ($out, $item) {
                 fputcsv($out, array_merge(
                     [$s->created_at->format('Y-m-d H:i'), $s->user?->name],
+                    $item->needs_approval ? [$s->statusLabel(), $s->reviewer?->name, $s->reviewed_at?->format('Y-m-d H:i'), $s->review_note] : [],
                     $item->fields->map(fn ($f) => $f->display($s->data[$f->key] ?? null))->all(),
                 ));
             });
@@ -537,12 +572,51 @@ class BuilderController extends Controller
 
         return view('admin.builder.submission', [
             'item' => $item,
-            'submission' => $submission->load('user:id,name,email,role'),
+            'submission' => $submission->load('user:id,name,email,role', 'reviewer:id,name'),
             // newer / older answer of the same form, for the previous / next buttons
             'newerId' => (clone $siblings)->where('id', '>', $submission->id)->min('id'),
             'olderId' => (clone $siblings)->where('id', '<', $submission->id)->max('id'),
             'total' => (clone $siblings)->count(),
         ]);
+    }
+
+    /** Approves or denies one answer, together with the inputs meant for the approver. Everybody who can see the answers may decide. */
+    public function review(Request $request, DynamicForm $dynamic, DynamicSubmission $submission): RedirectResponse
+    {
+        $item = $this->owned($request, $dynamic)->load('fields');
+        abort_unless($item->needs_approval && $submission->dynamic_form_id === $item->id, 404);
+
+        $data = $request->validate([
+            'decision' => ['required', Rule::in([DynamicSubmission::APPROVED, DynamicSubmission::DENIED])],
+            'note' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $saved = DB::transaction(function () use ($request, $item, $submission, $data) {
+            // Locked, so two people cannot decide on the same request at the same moment.
+            $s = DynamicSubmission::lockForUpdate()->findOrFail($submission->id);
+            if (! $s->isPending()) {
+                return false;
+            }
+
+            // Required inputs only have to be filled in to approve; a denial may leave them empty.
+            $fields = $item->approverFields()->each(function (DynamicField $f) use ($data) {
+                $f->required = $f->required && $data['decision'] === DynamicSubmission::APPROVED;
+            });
+
+            return $s->update([
+                'data' => array_merge((array) $s->data, $this->validateFields($item, $fields, $this->answers($request))),
+                'status' => $data['decision'],
+                'reviewed_by' => $request->user()->id,
+                'reviewed_at' => now(),
+                'review_note' => $data['note'] ?? null,
+            ]);
+        });
+
+        $to = redirect()->route('admin.'.$item->module().'.submissions.show', [$item, $submission]);
+
+        return $saved
+            ? $to->with('success', $data['decision'] === DynamicSubmission::APPROVED ? 'Request approved.' : 'Request denied.')
+            : $to->with('error', 'Somebody already decided on this request.');
     }
 
     public function downloadFile(Request $request, DynamicForm $dynamic, DynamicSubmission $submission, string $key)

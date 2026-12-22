@@ -13,9 +13,6 @@
         $me->can('forms.view') ? ['route' => 'admin.forms.index', 'match' => 'admin.forms.*', 'icon' => 'layers', 'label' => 'Forms'] : null,
         $me->can('reports.view') ? ['route' => 'admin.reports.index', 'match' => 'admin.reports.*', 'icon' => 'trend', 'label' => 'Reports'] : null,
         $me->can('locations.view') ? ['route' => 'admin.locations.index', 'match' => 'admin.locations.*', 'icon' => 'navigation', 'label' => 'Live locations'] : null,
-        ['section' => 'Settings'],
-        ['route' => 'admin.settings.profile', 'match' => 'admin.settings.profile*', 'icon' => 'user', 'label' => 'Profile & security'],
-        $me->can('settings.smtp') ? ['route' => 'admin.settings.smtp', 'match' => 'admin.settings.smtp*', 'icon' => 'mail', 'label' => 'Email (SMTP)'] : null,
     ]));
     $profileRoute = route('admin.settings.profile');
     $initials = collect(explode(' ', trim($displayName)))->filter()->take(2)->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->implode('');
@@ -51,14 +48,6 @@
             @endforeach
         </nav>
 
-        <div class="sidebar-foot">
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button class="nav-link btn-block" style="border:0;background:none;cursor:pointer;font:inherit;width:100%">
-                    <x-icon name="logout" /> Sign out
-                </button>
-            </form>
-        </div>
     </aside>
 
     <div class="main">
@@ -72,9 +61,16 @@
                 @endif
             </div>
             <div class="topbar-right">
+                <a href="{{ $profileRoute }}" class="btn btn-icon btn-ghost {{ request()->routeIs('admin.settings.*') ? 'is-active' : '' }}" aria-label="Settings" title="Settings">
+                    <x-icon name="settings" />
+                </a>
                 <button class="btn btn-icon btn-ghost" data-theme-toggle aria-label="Toggle theme" title="Toggle light / dark">
                     <x-icon name="sun" />
                 </button>
+                <form method="POST" action="{{ route('logout') }}" class="topbar-logout">
+                    @csrf
+                    <button type="submit" class="btn btn-icon btn-ghost" aria-label="Sign out" title="Sign out"><x-icon name="logout" /></button>
+                </form>
                 <div class="user-menu">
                     <button class="user-trigger" data-dropdown>
                         <span class="avatar avatar-sm">{{ $initials }}</span>

@@ -41,7 +41,7 @@ class LocationController extends Controller
             ->unique('user_id')
             ->keyBy('user_id');
 
-        $users = User::query()->where('status', 'active')->orderBy('name')->get()
+        $users = User::query()->where('status', 'active')->where('role', '!=', User::ROLE_MASTER)->orderBy('name')->get()
             ->map(function (User $user) use ($positions) {
                 $p = $positions->get($user->id);
 
