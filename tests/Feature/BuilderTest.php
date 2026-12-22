@@ -39,12 +39,16 @@ class BuilderTest extends TestCase
         $admin = $this->admin();
         $form = $this->makeForm();
 
-        $this->actingAs($admin)->get(route('admin.forms.show', $form))->assertOk()->assertSee($admin->name)->assertDontSee('Newcomer Nadia');
+        User::factory()->create(['name' => 'Hidden Boss', 'role' => User::ROLE_MASTER, 'status' => 'active']);
+        User::factory()->create(['name' => 'Existing Esa', 'status' => 'active']);
+
+        // everybody except master admins is offered
+        $this->actingAs($admin)->get(route('admin.forms.show', $form))->assertOk()->assertSee('Existing Esa')->assertDontSee('Hidden Boss')->assertDontSee('Newcomer Nadia');
 
         User::factory()->create(['name' => 'Newcomer Nadia', 'status' => 'active']);
         User::factory()->create(['name' => 'Sleeping Sam', 'status' => 'inactive']);
 
-        $this->get(route('admin.forms.show', $form))->assertSee('Newcomer Nadia')->assertDontSee('Sleeping Sam');
+        $this->get(route('admin.forms.show', $form))->assertSee('Newcomer Nadia')->assertDontSee('Sleeping Sam')->assertDontSee('Hidden Boss');
     }
 
     public function test_form_submission_is_validated_and_stored(): void
@@ -239,10 +243,13 @@ class BuilderTest extends TestCase
         $report = DynamicForm::create(['type' => 'report', 'name' => 'Users', 'data_source' => 'users', 'columns' => ['name', 'role'], 'status' => 'active']);
         $report->fields()->create(['key' => 'role', 'label' => 'Role', 'type' => 'select', 'filter_column' => 'role', 'filter_operator' => 'eq',
             'options' => [['value' => 'staff', 'label' => 'Staff'], ['value' => 'master_admin', 'label' => 'Master admin']], 'sort_order' => 0]);
+        User::factory()->create(['name' => 'Plain Pat', 'role' => 'staff']);
         $token = $this->postJson('/api/login', ['email' => 'admin@buraq.test', 'password' => 'Admin@12345'])->json('data.token');
 
-        $res = $this->getJson("/api/reports/{$report->id}/run?f[role]=master_admin", ['Authorization' => 'Bearer '.$token])->assertOk();
-        $res->assertJsonPath('data.rows.0.role', 'Master admin')->assertJsonPath('data.count', 1)->assertJsonPath('data.report.name', 'Users')->assertJsonPath('data.pagination.total', 1);
+        // master admins never appear in report results, whatever the filter
+        $this->getJson("/api/reports/{$report->id}/run?f[role]=master_admin", ['Authorization' => 'Bearer '.$token])->assertOk()->assertJsonPath('data.count', 0);
+        $res = $this->getJson("/api/reports/{$report->id}/run?f[role]=staff", ['Authorization' => 'Bearer '.$token])->assertOk();
+        $res->assertJsonPath('data.rows.0.role', 'staff')->assertJsonPath('data.count', 1)->assertJsonPath('data.report.name', 'Users')->assertJsonPath('data.pagination.total', 1);
         $this->getJson("/api/reports/{$report->id}/run?f[role]=bogus", ['Authorization' => 'Bearer '.$token])->assertStatus(422);
     }
 
@@ -637,6 +644,7 @@ class BuilderTest extends TestCase
         $token = $this->postJson('/api/login', ['email' => 'admin@buraq.test', 'password' => 'Admin@12345'])->json('data.token');
         $h = ['Authorization' => 'Bearer '.$token];
         $admin = User::where('email', 'admin@buraq.test')->first();
+        $worker = User::factory()->create(['role' => 'staff', 'status' => 'active']);
 
         $kinds = collect($this->getJson('/api/reports', $h)->assertOk()->json('data.reports'))->pluck('kind', 'name');
         $this->assertSame('fill', $kinds['Daily report']);
@@ -647,7 +655,8 @@ class BuilderTest extends TestCase
         $this->assertNotEmpty($res->json('data.report.fields.0.options'));
 
         $this->postJson("/api/reports/{$fill->id}/submissions", ['data' => []], $h)->assertStatus(422)->assertJsonPath('code', 'validation_failed');
-        $this->postJson("/api/reports/{$fill->id}/submissions", ['data' => ['worker' => (string) $admin->id]], $h)->assertCreated()->assertJsonPath('status', 'Success');
+        $this->postJson("/api/reports/{$fill->id}/submissions", ['data' => ['worker' => (string) $admin->id]], $h)->assertStatus(422);
+        $this->postJson("/api/reports/{$fill->id}/submissions", ['data' => ['worker' => (string) $worker->id]], $h)->assertCreated()->assertJsonPath('status', 'Success');
         $this->assertSame(1, $fill->submissions()->count());
 
         $this->postJson("/api/reports/{$data->id}/submissions", ['data' => []], $h)->assertStatus(422)->assertJsonPath('code', 'not_fillable');

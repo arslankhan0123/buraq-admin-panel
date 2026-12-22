@@ -52,7 +52,7 @@ class Sources
                     'name' => ['label' => 'Name', 'type' => 'text'],
                     'email' => ['label' => 'Email', 'type' => 'text'],
                     'phone' => ['label' => 'Phone', 'type' => 'text'],
-                    'role' => ['label' => 'Role', 'type' => 'enum', 'options' => Role::options()],
+                    'role' => ['label' => 'Role', 'type' => 'enum', 'options' => collect(Role::options())->except(Role::MASTER)->all()],
                     'status' => ['label' => 'Status', 'type' => 'enum', 'options' => $status],
                     'last_login_at' => ['label' => 'Last login', 'type' => 'datetime'],
                     'created_at' => ['label' => 'Created', 'type' => 'datetime'],
@@ -121,7 +121,14 @@ class Sources
 
     public static function query(string $key): Builder
     {
-        return (self::get($key)['model'])::query();
+        $query = (self::get($key)['model'])::query();
+
+        // Master admins are never offered in dropdowns or shown in report results.
+        if ($key === 'users') {
+            $query->where('role', '!=', User::ROLE_MASTER);
+        }
+
+        return $query;
     }
 
     /**
