@@ -62,7 +62,7 @@ php artisan serve
 Open http://localhost:8000 → **Admin Panel Login**. The seeder creates the master admin (role `master_admin`) from `.env`
 (default `admin@buraq.test` / `Admin@12345`; change it under *Settings → Profile & security*).
 
-Upgrading an old multi-tenant development database? Rebuild it: `php artisan migrate:fresh --seed`.
+Upgrading an old multi-tenant development database? Rebuild it with `php artisan migrate:fresh --seed`. Note: destructive commands (`migrate:fresh`, `migrate:refresh`, `migrate:reset`, `migrate:rollback`, `db:wipe`) are blocked by default; to run one on purpose set `ALLOW_DESTRUCTIVE_DB_COMMANDS=true` in `.env`, run it, then remove the line.
 
 ## Useful commands
 
