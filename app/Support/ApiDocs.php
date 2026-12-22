@@ -186,27 +186,41 @@ class ApiDocs
                     [
                         'title' => 'List forms', 'method' => 'GET', 'path' => 'forms', 'auth' => true,
                         'description' => 'Active forms the user can fill.', 'params' => [],
-                        'response' => self::ok('Forms fetched.', ['count' => 1, 'forms' => [['id' => 1, 'type' => 'form', 'name' => 'Site visit', 'description' => 'Daily visit report', 'kind' => 'fill']]]),
+                        'response' => self::ok('Forms fetched.', ['count' => 1, 'forms' => [['id' => 1, 'type' => 'form', 'name' => 'Site visit', 'description' => 'Daily visit report', 'kind' => 'fill', 'needs_approval' => false]]]),
                         'errors' => [$auth401],
                     ],
                     [
                         'title' => 'Show form', 'method' => 'GET', 'path' => 'forms/{id}', 'auth' => true,
                         'description' => 'The form with its inputs. Input types: text, textarea, number, email, date, select, multiselect, checkbox, file, group. For select and multiselect, options holds the allowed values right now. For a file input, multiple tells whether it takes one file (false) or several (true). A "group" input is a table of entries: columns lists the columns of each entry (key, label, type text/textarea/number/date/time/select, required, options), and multiple tells whether the user may add many entries (true) or only one (false).',
                         'params' => [self::p('id', 'path', 'integer', true, 'Form id.')],
-                        'response' => self::ok('Form fetched.', ['form' => ['id' => 1, 'type' => 'form', 'name' => 'Site visit', 'description' => 'Daily visit report', 'kind' => 'fill', 'fields' => self::formFields()]]),
+                        'response' => self::ok('Form fetched.', ['form' => ['id' => 1, 'type' => 'form', 'name' => 'Site visit', 'description' => 'Daily visit report', 'kind' => 'fill', 'needs_approval' => false, 'fields' => self::formFields()]]),
                         'errors' => [$auth401, $notFound],
                     ],
                     [
                         'title' => 'Submit form', 'method' => 'POST', 'path' => 'forms/{id}/submissions', 'auth' => true,
-                        'description' => 'Sends one set of answers. Name every input data[KEY] with the key from "Show form". A dropdown takes the option value, a multi-select takes data[KEY][] once per value, a checkbox takes 1 or 0. If the form has a file input, send the request as multipart/form-data (do not set a JSON Content-Type); files can be jpg, png, gif, webp, pdf, doc, docx, xls, xlsx, csv, txt or zip, up to 10 MB each. A file input with multiple: false takes one file as data[KEY]; with multiple: true send every file under the same name, data[KEY][], once per file (up to 10 files; sending a single file is fine too). A "group" input takes a list of entries: in JSON {"data": {"patrol_entries": [{"time_range": "19:00-20:00", "summary": "patrol completed"}, {...}]}}, in form-data data[patrol_entries][0][time_range], data[patrol_entries][0][summary], data[patrol_entries][1][time_range] and so on (up to 100 entries when multiple is true, exactly one entry when multiple is false; time columns use HH:MM). Completely empty entries are ignored, and a required group needs at least one entry. Without a file input you may also send JSON.',
+                        'description' => 'Sends one set of answers. If needs_approval is true, the answer starts with status "pending" and is approved or denied in the admin panel; read the result with "My submissions". Name every input data[KEY] with the key from "Show form". A dropdown takes the option value, a multi-select takes data[KEY][] once per value, a checkbox takes 1 or 0. If the form has a file input, send the request as multipart/form-data (do not set a JSON Content-Type); files can be jpg, png, gif, webp, pdf, doc, docx, xls, xlsx, csv, txt or zip, up to 10 MB each. A file input with multiple: false takes one file as data[KEY]; with multiple: true send every file under the same name, data[KEY][], once per file (up to 10 files; sending a single file is fine too). A "group" input takes a list of entries: in JSON {"data": {"patrol_entries": [{"time_range": "19:00-20:00", "summary": "patrol completed"}, {...}]}}, in form-data data[patrol_entries][0][time_range], data[patrol_entries][0][summary], data[patrol_entries][1][time_range] and so on (up to 100 entries when multiple is true, exactly one entry when multiple is false; time columns use HH:MM). Completely empty entries are ignored, and a required group needs at least one entry. Without a file input you may also send JSON.',
                         'params' => [
                             self::p('id', 'path', 'integer', true, 'Form id.'),
                             self::p('data[KEY]', 'body', 'any', false, 'The answer for each input. Required inputs must be present.'),
                         ],
                         'body_type' => 'multipart',
                         'body' => ['data[city]' => 'Lahore', 'data[site]' => '2', 'data[image]' => '@photo.jpg'],
-                        'response' => self::ok('Submitted.', ['submission' => ['id' => 7]]),
+                        'response' => self::ok('Submitted.', ['submission' => ['id' => 7, 'status' => null]]),
                         'errors' => [$auth401, $notFound, [422, 'validation_failed', 'A required input is empty, a value is not an allowed option, or the file is not allowed; errors lists each "data.KEY"']],
+                    ],
+                    [
+                        'title' => 'My submissions (form)', 'method' => 'GET', 'path' => 'forms/{id}/submissions', 'auth' => true,
+                        'description' => 'The signed-in user\'s own answers to this form, newest first. status is "pending", "approved" or "denied", or null when the form needs no approval. review_note, reviewed_by and approver_answers are filled once somebody decided.',
+                        'params' => [
+                            self::p('id', 'path', 'integer', true, 'Form id.'),
+                            self::p('status', 'query', 'string', false, 'pending, approved or denied.'),
+                            self::p('per_page', 'query', 'integer', false, '1 to 100, default 25.'),
+                        ],
+                        'response' => self::ok('Submissions fetched.', ['count' => 1, 'submissions' => [[
+                            'id' => 7, 'status' => 'approved', 'submitted_at' => '2026-12-23T09:00:00+00:00', 'reviewed_by' => 'Sara', 'reviewed_at' => '2026-12-23T10:00:00+00:00', 'review_note' => 'OK',
+                            'answers' => [['key' => 'reason', 'label' => 'Reason', 'value' => 'Shift swap']], 'approver_answers' => [['key' => 'approved_hours', 'label' => 'Approved hours', 'value' => '8']],
+                        ]], 'pagination' => ['current_page' => 1, 'last_page' => 1, 'per_page' => 25, 'total' => 1]]),
+                        'errors' => [$auth401, $notFound],
                     ],
                 ],
             ],
@@ -218,8 +232,8 @@ class ApiDocs
                         'title' => 'List reports', 'method' => 'GET', 'path' => 'reports', 'auth' => true,
                         'description' => 'Active reports of both kinds. Use kind to decide what to do: "fill" is submitted, "data" is run.', 'params' => [],
                         'response' => self::ok('Reports fetched.', ['count' => 2, 'reports' => [
-                            ['id' => 2, 'type' => 'report', 'name' => 'Daily site report', 'description' => null, 'kind' => 'fill'],
-                            ['id' => 3, 'type' => 'report', 'name' => 'Sites report', 'description' => null, 'kind' => 'data'],
+                            ['id' => 2, 'type' => 'report', 'name' => 'Daily site report', 'description' => null, 'kind' => 'fill', 'needs_approval' => false],
+                            ['id' => 3, 'type' => 'report', 'name' => 'Sites report', 'description' => null, 'kind' => 'data', 'needs_approval' => false],
                         ]]),
                         'errors' => [$auth401],
                     ],
@@ -227,7 +241,7 @@ class ApiDocs
                         'title' => 'Show report', 'method' => 'GET', 'path' => 'reports/{id}', 'auth' => true,
                         'description' => 'The report with its inputs (fields). For a "fill" report these are the inputs to fill in, with the same types as a form (text, textarea, number, email, date, select, multiselect, checkbox, file, group). For a "data" report they are the filters. Dropdown options are read from the database on every request.',
                         'params' => [self::p('id', 'path', 'integer', true, 'Report id.')],
-                        'response' => self::ok('Report fetched.', ['report' => ['id' => 2, 'type' => 'report', 'name' => 'Daily site report', 'description' => null, 'kind' => 'fill', 'fields' => [
+                        'response' => self::ok('Report fetched.', ['report' => ['id' => 2, 'type' => 'report', 'name' => 'Daily site report', 'description' => null, 'kind' => 'fill', 'needs_approval' => false, 'fields' => [
                             ['key' => 'site', 'label' => 'Site', 'type' => 'select', 'required' => true, 'multiple' => false, 'placeholder' => null, 'help' => null, 'options' => [['value' => '5', 'label' => 'Plant 1'], ['value' => '6', 'label' => 'Plant 2']]],
                             ['key' => 'notes', 'label' => 'Notes', 'type' => 'textarea', 'required' => false, 'multiple' => false, 'placeholder' => null, 'help' => null, 'options' => null],
                             ['key' => 'photo', 'label' => 'Photo', 'type' => 'file', 'required' => false, 'multiple' => false, 'placeholder' => null, 'help' => null, 'options' => null],
@@ -237,15 +251,29 @@ class ApiDocs
                     ],
                     [
                         'title' => 'Submit report', 'method' => 'POST', 'path' => 'reports/{id}/submissions', 'auth' => true,
-                        'description' => 'Submits a "fill" report. Same body as "Submit form": name every input data[KEY] with the key from "Show report". Dropdowns take the option value, a multi-select data[KEY][] per value, a checkbox 1 or 0. With a file input use multipart/form-data (jpg, png, gif, webp, pdf, doc, docx, xls, xlsx, csv, txt, zip; up to 10 MB each). A file input with multiple: true takes up to 10 files, sent as data[KEY][] once per file. A "group" input takes a list of entries: data[KEY][0][column], data[KEY][1][column], ... (or JSON arrays of objects). A "data" report cannot be submitted (422 not_fillable).',
+                        'description' => 'Submits a "fill" report. If needs_approval is true, the answer starts with status "pending" and is approved or denied in the admin panel; read the result with "My submissions". Same body as "Submit form": name every input data[KEY] with the key from "Show report". Dropdowns take the option value, a multi-select data[KEY][] per value, a checkbox 1 or 0. With a file input use multipart/form-data (jpg, png, gif, webp, pdf, doc, docx, xls, xlsx, csv, txt, zip; up to 10 MB each). A file input with multiple: true takes up to 10 files, sent as data[KEY][] once per file. A "group" input takes a list of entries: data[KEY][0][column], data[KEY][1][column], ... (or JSON arrays of objects). A "data" report cannot be submitted (422 not_fillable).',
                         'params' => [
                             self::p('id', 'path', 'integer', true, 'Report id.'),
                             self::p('data[KEY]', 'body', 'any', false, 'The answer for each input. Required inputs must be present.'),
                         ],
                         'body_type' => 'multipart',
                         'body' => ['data[site]' => '5', 'data[notes]' => 'Work finished', 'data[photo]' => '@photo.jpg'],
-                        'response' => self::ok('Submitted.', ['submission' => ['id' => 9]]),
+                        'response' => self::ok('Submitted.', ['submission' => ['id' => 9, 'status' => null]]),
                         'errors' => [$auth401, $notFound, [422, 'not_fillable', 'The report is a "data" report'], [422, 'validation_failed', 'A required input is empty, a value is not allowed or the file is not allowed; errors lists each "data.KEY"']],
+                    ],
+                    [
+                        'title' => 'My submissions (report)', 'method' => 'GET', 'path' => 'reports/{id}/submissions', 'auth' => true,
+                        'description' => 'The signed-in user\'s own answers to this report, newest first. status is "pending", "approved" or "denied", or null when the report needs no approval. review_note, reviewed_by and approver_answers are filled once somebody decided.',
+                        'params' => [
+                            self::p('id', 'path', 'integer', true, 'Report id.'),
+                            self::p('status', 'query', 'string', false, 'pending, approved or denied.'),
+                            self::p('per_page', 'query', 'integer', false, '1 to 100, default 25.'),
+                        ],
+                        'response' => self::ok('Submissions fetched.', ['count' => 1, 'submissions' => [[
+                            'id' => 9, 'status' => 'approved', 'submitted_at' => '2026-12-23T09:00:00+00:00', 'reviewed_by' => 'Sara', 'reviewed_at' => '2026-12-23T10:00:00+00:00', 'review_note' => 'OK',
+                            'answers' => [['key' => 'reason', 'label' => 'Reason', 'value' => 'Shift swap']], 'approver_answers' => [['key' => 'approved_hours', 'label' => 'Approved hours', 'value' => '8']],
+                        ]], 'pagination' => ['current_page' => 1, 'last_page' => 1, 'per_page' => 25, 'total' => 1]]),
+                        'errors' => [$auth401, $notFound],
                     ],
                     [
                         'title' => 'Run report', 'method' => 'GET', 'path' => 'reports/{id}/run', 'auth' => true,

@@ -33,9 +33,11 @@ Route::name('api.')->group(function () {
         Route::get('forms', [Api\FormController::class, 'forms'])->name('forms.index');
         Route::get('forms/{id}', [Api\FormController::class, 'showForm'])->whereNumber('id')->name('forms.show');
         Route::post('forms/{id}/submissions', [Api\FormController::class, 'submit'])->whereNumber('id')->name('forms.submit');
+        Route::get('forms/{id}/submissions', [Api\FormController::class, 'mySubmissions'])->whereNumber('id')->name('forms.submissions');
         Route::get('reports', [Api\FormController::class, 'reports'])->name('reports.index');
         Route::get('reports/{id}', [Api\FormController::class, 'showReport'])->whereNumber('id')->name('reports.show');
         Route::post('reports/{id}/submissions', [Api\FormController::class, 'submitReport'])->whereNumber('id')->name('reports.submit');
+        Route::get('reports/{id}/submissions', [Api\FormController::class, 'myReportSubmissions'])->whereNumber('id')->name('reports.submissions');
         Route::get('reports/{id}/run', [Api\FormController::class, 'run'])->whereNumber('id')->name('reports.run');
 
         Route::post('location', [Api\LocationController::class, 'store'])->name('location.store');

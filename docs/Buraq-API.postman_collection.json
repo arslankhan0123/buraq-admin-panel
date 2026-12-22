@@ -527,6 +527,31 @@
                 }
               },
               "response": []
+            },
+            {
+              "name": "My Form Submissions",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/forms/1/submissions",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "forms",
+                    "1",
+                    "submissions"
+                  ]
+                },
+                "description": "The signed-in user's own answers with their approval status (pending, approved, denied, or null when no approval is needed). Optional: status, per_page."
+              },
+              "response": []
             }
           ]
         },
@@ -659,6 +684,31 @@
                     }
                   ]
                 }
+              },
+              "response": []
+            },
+            {
+              "name": "My Report Submissions",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/reports/1/submissions",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "reports",
+                    "1",
+                    "submissions"
+                  ]
+                },
+                "description": "The signed-in user's own answers with their approval status (pending, approved, denied, or null when no approval is needed). Optional: status, per_page."
               },
               "response": []
             },

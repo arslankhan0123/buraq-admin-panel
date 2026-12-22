@@ -67,6 +67,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
                 $r(Route::get('{dynamic}/submissions/export', [$c, 'exportSubmissions']))->whereNumber('dynamic')->name('submissions.export');
                 $r(Route::get('{dynamic}/submissions/{submission}', [$c, 'showSubmission']))->whereNumber(['dynamic', 'submission'])->name('submissions.show');
                 $r(Route::get('{dynamic}/submissions/{submission}/files/{key}', [$c, 'downloadFile']))->whereNumber(['dynamic', 'submission'])->name('submissions.file');
+                $r(Route::post('{dynamic}/submissions/{submission}/review', [$c, 'review']))->whereNumber(['dynamic', 'submission'])->name('submissions.review');
                 $r(Route::delete('{dynamic}/submissions/{submission}', [$c, 'destroySubmission']))->whereNumber(['dynamic', 'submission'])->name('submissions.destroy');
             });
 

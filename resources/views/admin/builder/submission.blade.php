@@ -4,11 +4,13 @@
     $noun = $item->isReport() ? 'report' : 'form';
     $by = $submission->user;
     $initials = $by ? collect(explode(' ', trim($by->name)))->filter()->take(2)->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->implode('') : '?';
-    $answered = $item->fields->filter(function ($f) use ($submission) {
+    // The approver's inputs are shown once the decision is taken.
+    $shownFields = $submission->reviewed_at ? $item->userFields()->concat($item->approverFields()) : $item->userFields();
+    $answered = $shownFields->filter(function ($f) use ($submission) {
         $v = $submission->data[$f->key] ?? null;
         return $f->type === 'checkbox' ? true : ! ($v === null || $v === '' || $v === [] || ($f->type === 'file' && ! \App\Models\DynamicField::filesOf($v)));
     })->count();
-    $totalFields = $item->fields->count();
+    $totalFields = $shownFields->count();
     $imageExt = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
 @endphp
 @section('title', $item->name.' · Answer #'.$submission->id)
@@ -23,6 +25,7 @@
         <h1>{{ $item->name }}</h1>
         <div class="ans-meta">
             <span>Answer #{{ $submission->id }}</span>
+            @if ($item->needs_approval)@include('admin.builder._status', ['s' => $submission])@endif
             <span>by <strong style="color:var(--text)">{{ $by?->name ?? 'Unknown user' }}</strong></span>
             <span title="{{ $submission->created_at->format('d M Y H:i:s') }}">{{ $submission->created_at->format('d M Y, H:i') }} · {{ $submission->created_at->diffForHumans() }}</span>
         </div>
@@ -39,16 +42,18 @@
 </div>
 
 <div class="ans-layout">
+    <div style="min-width:0">
+    @if ($item->needs_approval)@include('admin.builder._review')@endif
     <div class="card">
         <div class="ans-fields">
-            @foreach ($item->fields as $f)
+            @foreach ($shownFields as $f)
                 @php
                     $value = $submission->data[$f->key] ?? null;
                     $blank = $value === null || $value === '' || $value === [] || ($f->type === 'file' && ! \App\Models\DynamicField::filesOf($value));
                     $wide = in_array($f->type, ['textarea', 'file', 'multiselect', 'group'], true);
                 @endphp
                 <div class="ans-field {{ $wide ? 'wide' : '' }}">
-                    <div class="ans-label"><span>{{ $f->label }}@if ($f->required) <span class="req">*</span>@endif</span></div>
+                    <div class="ans-label"><span>{{ $f->label }}@if ($f->required) <span class="req">*</span>@endif</span>@if ($item->needs_approval && $f->isForApprover())<span class="badge badge-info no-dot">Approver</span>@endif</div>
 
                     @if ($f->type === 'checkbox')
                         <span class="badge {{ $value ? 'badge-success' : 'badge-muted' }}">{{ $value ? 'Yes' : 'No' }}</span>
@@ -131,6 +136,7 @@
                 </div>
             @endforeach
         </div>
+    </div>
     </div>
 
     <aside class="ans-side">

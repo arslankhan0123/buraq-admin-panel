@@ -14,13 +14,21 @@
         <a href="{{ route('admin.'.$module.'.submissions.export', $item) }}" class="btn"><x-icon name="arrow-right" /> Download CSV</a>
     </div>
 </div>
+@if ($item->needs_approval)
+<div class="tabs">
+    <a href="{{ route('admin.'.$module.'.submissions', $item) }}" class="{{ $status ? '' : 'active' }}">All ({{ $counts->sum() }})</a>
+    @foreach (\App\Models\DynamicSubmission::STATUSES as $key => $label)
+        <a href="{{ route('admin.'.$module.'.submissions', [$item, 'status' => $key]) }}" class="{{ $status === $key ? 'active' : '' }}">{{ $label }} ({{ $counts[$key] ?? 0 }})</a>
+    @endforeach
+</div>
+@endif
 <div class="card">
     @if ($submissions->isEmpty())
-        <div class="empty"><x-icon name="layers" /><h4>No answers yet</h4><p>Answers appear here as people submit the {{ $item->isReport() ? 'report' : 'form' }}.</p></div>
+        <div class="empty"><x-icon name="layers" /><h4>{{ $status ? 'Nothing '.$status : 'No answers yet' }}</h4><p>Answers appear here as people submit the {{ $item->isReport() ? 'report' : 'form' }}.</p></div>
     @else
     <div class="table-wrap">
         <table class="table cards">
-            <thead><tr><th>Answer</th><th>Submitted by</th>@foreach ($item->fields as $f)<th>{{ $f->label }}</th>@endforeach<th class="text-right">Actions</th></tr></thead>
+            <thead><tr><th>Answer</th><th>Submitted by</th>@if ($item->needs_approval)<th>Status</th>@endif @foreach ($item->fields as $f)<th>{{ $f->label }}</th>@endforeach<th class="text-right">Actions</th></tr></thead>
             <tbody>
             @foreach ($submissions as $s)
                 @php
@@ -32,6 +40,7 @@
                     <td class="cell-first"><a href="{{ $viewUrl }}"><strong>#{{ $s->id }}</strong></a>
                         <small class="dim" style="display:block" title="{{ $s->created_at->format('d M Y H:i:s') }}">{{ $s->created_at->format('d M Y, H:i') }}</small></td>
                     <td data-label="By"><div class="ans-by"><span class="ans-avatar">{{ $ini }}</span><div><strong>{{ $name }}</strong><small>{{ $s->created_at->diffForHumans() }}</small></div></div></td>
+                    @if ($item->needs_approval)<td data-label="Status">@include('admin.builder._status')</td>@endif
                     @foreach ($item->fields as $f)
                         @php $v = $s->data[$f->key] ?? null; @endphp
                         <td data-label="{{ $f->label }}">
@@ -54,7 +63,7 @@
                         </td>
                     @endforeach
                     <td class="cell-actions"><div class="actions">
-                        <a href="{{ $viewUrl }}" class="btn btn-sm" title="View"><x-icon name="eye" /> View</a>
+                        <a href="{{ $viewUrl }}" class="btn btn-sm" title="View"><x-icon name="eye" /> {{ $item->needs_approval && $s->isPending() ? 'Review' : 'View' }}</a>
                         @can($module.'.delete')
                         <form method="POST" action="{{ route('admin.'.$module.'.submissions.destroy', [$item, $s]) }}" data-confirm="Delete this answer?">
                             @csrf @method('DELETE') <button class="btn btn-sm btn-icon btn-danger" title="Delete"><x-icon name="trash" /></button>

@@ -54,7 +54,7 @@ class DynamicField extends Model
     ];
 
     protected $fillable = [
-        'dynamic_form_id', 'key', 'label', 'type', 'required', 'multiple', 'placeholder', 'help', 'options_source', 'options', 'columns',
+        'dynamic_form_id', 'key', 'label', 'type', 'required', 'filled_by', 'multiple', 'placeholder', 'help', 'options_source', 'options', 'columns',
         'source_module', 'only_active', 'filter_column', 'filter_operator', 'sort_order',
     ];
 
@@ -66,6 +66,12 @@ class DynamicField extends Model
     public function form(): BelongsTo
     {
         return $this->belongsTo(DynamicForm::class, 'dynamic_form_id');
+    }
+
+    /** Filled in by the person who approves, never by the person who submits. */
+    public function isForApprover(): bool
+    {
+        return $this->filled_by === 'approver';
     }
 
     public function isChoice(): bool

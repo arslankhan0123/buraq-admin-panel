@@ -134,7 +134,7 @@ Returns `data.site`.
 Forms are built in the admin panel (**Forms**).
 
 ### GET `/forms`
-Active forms: `data.count` and `data.forms` (`id`, `type`, `name`, `description`, `kind`).
+Active forms: `data.count` and `data.forms` (`id`, `type`, `name`, `description`, `kind`, `needs_approval`).
 
 ### GET `/forms/{id}`
 The form with its inputs under `data.form`:
@@ -160,7 +160,12 @@ A `group` input (a table of entries, e.g. one row per patrol) lists its `columns
 `{"data": {"patrol_entries": [{"time_range": "19:00-20:00", "summary": "patrol completed"}, {"time_range": "20:00-21:00"}]}}`
 or as form-data `data[patrol_entries][0][time_range]`, `data[patrol_entries][0][summary]`, `data[patrol_entries][1][time_range]`, ... (up to 100 entries when `multiple` is `true`; only one entry when `multiple` is `false`; `time` columns as `HH:MM`). Completely empty entries are ignored; a required group needs at least one entry. Cell errors come back as `errors["data.patrol_entries.0.time_range"]`.
 
-`201` on success (`data.submission.id`); `422` with `errors["data.<key>"]` when something is missing or not an allowed option.
+`201` on success (`data.submission.id` and `status`); `422` with `errors["data.<key>"]` when something is missing or not an allowed option.
+
+When the form has `needs_approval: true`, the answer starts as `"status": "pending"` and is approved or denied in the admin panel. Inputs meant for the approver are not listed in `fields`, and are ignored if sent.
+
+### GET `/forms/{id}/submissions?status=pending&per_page=25`
+The signed-in user's own answers, newest first: `data.submissions` with `id`, `status` (`pending`, `approved`, `denied`, or `null` when no approval is needed), `submitted_at`, `reviewed_by`, `reviewed_at`, `review_note`, `answers` and `approver_answers` (lists of `key`, `label`, `value` as text), plus `pagination`. `/reports/{id}/submissions` does the same for a report form.
 
 ## Reports (dynamic)
 
