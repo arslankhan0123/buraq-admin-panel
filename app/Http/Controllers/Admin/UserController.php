@@ -76,8 +76,13 @@ class UserController extends Controller
             unset($data['password']);
         }
 
-        // Never let the last active admin lock everybody out.
-        if ($user->isAdmin() && ($data['role'] !== 'admin' || $data['status'] !== 'active') && $this->lastActiveAdmin($user)) {
+        // Never let the last active (master) admin lock everybody out.
+        $staysMaster = $data['role'] === User::ROLE_MASTER && $data['status'] === 'active';
+        $staysAdmin = in_array($data['role'], User::ADMIN_ROLES, true) && $data['status'] === 'active';
+        if ($user->isMasterAdmin() && ! $staysMaster && $this->lastActiveMaster($user)) {
+            return back()->withInput()->with('error', 'At least one active master admin is required.');
+        }
+        if ($user->isAdmin() && ! $staysAdmin && $this->lastActiveAdmin($user)) {
             return back()->withInput()->with('error', 'At least one active admin is required.');
         }
 
@@ -98,6 +103,10 @@ class UserController extends Controller
             return back()->with('error', 'You cannot delete your own account.');
         }
 
+        if ($user->isMasterAdmin() && $this->lastActiveMaster($user)) {
+            return back()->with('error', 'At least one active master admin is required.');
+        }
+
         if ($user->isAdmin() && $this->lastActiveAdmin($user)) {
             return back()->with('error', 'At least one active admin is required.');
         }
@@ -109,7 +118,12 @@ class UserController extends Controller
 
     protected function lastActiveAdmin(User $user): bool
     {
-        return ! User::where('role', 'admin')->where('status', 'active')->whereKeyNot($user->id)->exists();
+        return ! User::whereIn('role', User::ADMIN_ROLES)->where('status', 'active')->whereKeyNot($user->id)->exists();
+    }
+
+    protected function lastActiveMaster(User $user): bool
+    {
+        return ! User::where('role', User::ROLE_MASTER)->where('status', 'active')->whereKeyNot($user->id)->exists();
     }
 
     protected function notify(User $user, ?string $password, bool $isNew): bool
@@ -129,7 +143,12 @@ class UserController extends Controller
     protected function validated(Request $request, ?User $user = null): array
     {
         $actor = Auth::user();
-        $roles = $actor->isAdmin() ? array_keys(User::ROLES) : ['manager', 'staff'];
+        // Only a master admin can hand out the master admin role; admins can create admins, managers and staff.
+        $roles = match (true) {
+            $actor->isMasterAdmin() => array_keys(User::ROLES),
+            $actor->isAdmin() => ['admin', 'manager', 'staff'],
+            default => ['manager', 'staff'],
+        };
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -144,7 +163,7 @@ class UserController extends Controller
 
         // Admins have everything, so nothing is stored for them. Everyone else gets the ticked
         // permissions, and a non-admin can never hand out a permission they do not have themselves.
-        $granted = $data['role'] === 'admin' ? null : User::normalizePermissions($data['permissions'] ?? []);
+        $granted = in_array($data['role'], User::ADMIN_ROLES, true) ? null : User::normalizePermissions($data['permissions'] ?? []);
         if ($granted !== null && ! $actor->isAdmin()) {
             $granted = array_values(array_filter($granted, fn ($key) => $actor->hasPermission($key)));
         }
@@ -153,9 +172,12 @@ class UserController extends Controller
         return $data;
     }
 
-    /** Only admins may touch admin accounts. */
+    /** Only admins may touch admin accounts, and only a master admin may touch a master admin. */
     protected function guardAdminAccount(User $user): void
     {
-        abort_if($user->isAdmin() && ! Auth::user()->isAdmin(), 403, 'Only an admin can manage admin accounts.');
+        $actor = Auth::user();
+
+        abort_if($user->isMasterAdmin() && ! $actor->isMasterAdmin(), 403, 'Only a master admin can manage master admin accounts.');
+        abort_if($user->isAdmin() && ! $actor->isAdmin(), 403, 'Only an admin can manage admin accounts.');
     }
 }

@@ -47,7 +47,7 @@ class MobileApiTest extends TestCase
         $this->seed();
 
         $this->postJson('/api/login', ['email' => 'admin@buraq.test', 'password' => 'Admin@12345'])
-            ->assertOk()->assertJsonPath('data.user.role', 'admin');
+            ->assertOk()->assertJsonPath('data.user.role', 'master_admin');
     }
 
     public function test_wrong_credentials_and_unknown_users_are_rejected(): void

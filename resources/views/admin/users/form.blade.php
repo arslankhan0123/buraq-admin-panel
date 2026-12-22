@@ -1,7 +1,10 @@
 @extends('layouts.app')
 @php
     $editing = $user->exists;
+    $me = auth()->user();
     $roles = \App\Models\User::ROLES;
+    if (! $me->isMasterAdmin()) { unset($roles['master_admin']); }
+    if (! $me->isAdmin()) { unset($roles['admin']); }
     $granted = old('permissions', $user->permissions ?? \App\Models\User::ROLE_PRESETS[$user->role] ?? []);
     $currentRole = old('role', $user->role);
 @endphp
@@ -94,7 +97,7 @@
         form.querySelectorAll('[data-tab]').forEach(function (t) { t.classList.toggle('active', t.dataset.tab === name); });
     }
     function sync() {
-        var needsPerms = role.value !== 'admin';
+        var needsPerms = ['master_admin', 'admin'].indexOf(role.value) === -1;
         tab.style.display = needsPerms ? '' : 'none';
         if (!needsPerms) show('details');
     }
