@@ -2,11 +2,11 @@
 @php
     $editing = $user->exists;
     $me = auth()->user();
-    $roles = \App\Models\User::ROLES;
-    if (! $me->isMasterAdmin()) { unset($roles['master_admin']); }
-    if (! $me->isAdmin()) { unset($roles['admin']); }
-    $granted = old('permissions', $user->permissions ?? \App\Models\User::ROLE_PRESETS[$user->role] ?? []);
-    $currentRole = old('role', $user->role);
+    $roles = $me->assignableRoles();
+    // Keep the user's current role selectable even if this editor could not hand it out.
+    if ($editing && $user->role && ! isset($roles[$user->role])) { $roles[$user->role] = $user->roleLabel(); }
+    $granted = old('permissions', $user->permissions ?? []);
+    $mine = $me->permissionKeys(); // nobody can tick a permission they do not have themselves
 @endphp
 @section('title', $editing ? 'Edit user' : 'Add user')
 @section('content')
@@ -32,7 +32,7 @@
             <x-field name="email" type="email" label="Email (login)" :value="$user->email" required />
             <x-field name="phone" label="Phone" :value="$user->phone" />
             <x-field name="role" label="Role" :value="$user->role" :options="$roles" required
-                     hint="Admin: full access. Manager / Staff: only what you allow in the Permissions tab." />
+                     hint="The role is a label. What this user can do is set in the Permissions tab (not for master admins, who can do everything)." />
             <x-field name="status" label="Status" :value="$user->status" :options="['active' => 'Active', 'inactive' => 'Inactive']" required />
             <x-field name="password" type="password" id="user_password" label="Password" autocomplete="new-password"
                      :hint="$editing ? 'Leave blank to keep the current password.' : 'Leave blank to generate one.'">
@@ -42,37 +42,43 @@
                 <input type="hidden" name="send_email" value="0">
                 <label class="checkbox"><input type="checkbox" name="send_email" value="1" @checked(! $editing)> Email the login details to this user</label>
             </div>
+            @if (count($roles) <= 1 && $me->can('roles.create'))
+                <div class="span-2 muted sm">No roles to choose from yet. <a href="{{ route('admin.roles.create') }}">Create a role</a> first.</div>
+            @endif
         </div>
     </div>
 
     <div data-panel="permissions" style="display:none">
         <div class="card-body">
-            <p class="muted sm" style="margin:0 0 14px">Tick what this user may do. A user with no permissions cannot sign in to the admin panel (they can still use the mobile app).</p>
-            <div class="table-wrap">
-                <table class="table">
-                    <thead><tr><th>Module</th><th>Permissions</th></tr></thead>
-                    <tbody>
-                    @foreach (\App\Models\User::MODULES as $module => $def)
-                        <tr>
-                            <td><strong>{{ $def['label'] }}</strong></td>
-                            <td>
-                                <div class="flex gap-3 wrap">
-                                    @foreach ($def['actions'] as $action => $label)
-                                        <label class="checkbox">
-                                            <input type="checkbox" name="permissions[]" value="{{ $module }}.{{ $action }}" data-perm
-                                                   @checked(in_array("{$module}.{$action}", $granted, true))> {{ $label }}
-                                        </label>
-                                    @endforeach
-                                </div>
-                            </td>
-                        </tr>
-                    @endforeach
-                    </tbody>
-                </table>
+            <div class="perm-top">
+                <p class="muted sm" style="margin:0">Tick what this user may do in the admin panel. With nothing ticked the user cannot sign in to the panel (the mobile app still works, it has no permissions).</p>
+                <div class="perm-tools">
+                    <span class="badge badge-violet no-dot" id="perm-total">0 selected</span>
+                    <button type="button" class="btn btn-sm" data-perm-all="1">Select all</button>
+                    <button type="button" class="btn btn-sm" data-perm-all="0">Clear</button>
+                </div>
             </div>
-            <div class="flex gap-2 mt-2">
-                <button type="button" class="btn btn-sm" data-perm-all="1">Select all</button>
-                <button type="button" class="btn btn-sm" data-perm-all="0">Clear</button>
+            @php $icons = ['users' => 'users', 'companies' => 'company', 'sites' => 'site', 'locations' => 'navigation', 'forms' => 'layers', 'reports' => 'trend', 'roles' => 'shield', 'settings' => 'mail']; @endphp
+            <div class="perm-grid">
+                @foreach (\App\Models\User::MODULES as $module => $def)
+                    <div class="perm-card" data-module="{{ $module }}">
+                        <div class="perm-head">
+                            <span class="perm-ico"><x-icon :name="$icons[$module] ?? 'key'" /></span>
+                            <strong>{{ $def['label'] }}</strong>
+                            <span class="perm-count" data-count></span>
+                            <button type="button" class="perm-all" data-module-all>All</button>
+                        </div>
+                        <div class="perm-actions">
+                            @foreach ($def['actions'] as $action => $label)
+                                @php $key = "{$module}.{$action}"; $can = in_array($key, $mine, true); @endphp
+                                <label class="chip-check {{ $can ? '' : 'is-disabled' }}" @unless ($can) title="You do not have this permission yourself" @endunless>
+                                    <input type="checkbox" name="permissions[]" value="{{ $key }}" data-perm
+                                           @checked(in_array($key, $granted, true)) @disabled(! $can)> {{ $label }}
+                                </label>
+                            @endforeach
+                        </div>
+                    </div>
+                @endforeach
             </div>
             @error('permissions')<span class="error">{{ $message }}</span>@enderror
         </div>
@@ -86,7 +92,6 @@
 
 <script>
 (function () {
-    var presets = @json(\App\Models\User::ROLE_PRESETS);
     var form = document.getElementById('user-form');
     var role = document.getElementById('f_role');
     var tab = document.getElementById('permissions-tab');
@@ -96,34 +101,52 @@
         form.querySelectorAll('[data-panel]').forEach(function (p) { p.style.display = p.dataset.panel === name ? '' : 'none'; });
         form.querySelectorAll('[data-tab]').forEach(function (t) { t.classList.toggle('active', t.dataset.tab === name); });
     }
+    // A master admin can do everything, so there is nothing to tick.
     function sync() {
-        var needsPerms = ['master_admin', 'admin'].indexOf(role.value) === -1;
+        var needsPerms = role.value !== 'master_admin';
         tab.style.display = needsPerms ? '' : 'none';
         if (!needsPerms) show('details');
     }
     form.querySelectorAll('[data-tab]').forEach(function (t) {
         t.addEventListener('click', function (e) { e.preventDefault(); show(t.dataset.tab); });
     });
+    var total = document.getElementById('perm-total');
+    function recount() {
+        var all = 0;
+        form.querySelectorAll('[data-module]').forEach(function (card) {
+            var inputs = card.querySelectorAll('[data-perm]'), on = card.querySelectorAll('[data-perm]:checked').length;
+            card.querySelector('[data-count]').textContent = on + '/' + inputs.length;
+            card.classList.toggle('is-on', on > 0);
+            all += on;
+        });
+        total.textContent = all + ' selected';
+    }
     form.querySelectorAll('[data-perm-all]').forEach(function (b) {
-        b.addEventListener('click', function () { boxes.forEach(function (c) { c.checked = b.dataset.permAll === '1'; }); });
+        b.addEventListener('click', function () { boxes.forEach(function (c) { if (!c.disabled) c.checked = b.dataset.permAll === '1'; }); recount(); });
+    });
+    // "All" on a module card ticks everything in it, or clears it when it is already all ticked.
+    form.querySelectorAll('[data-module-all]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            var inputs = Array.prototype.filter.call(b.closest('[data-module]').querySelectorAll('[data-perm]'), function (c) { return !c.disabled; });
+            var every = inputs.length && inputs.every(function (c) { return c.checked; });
+            inputs.forEach(function (c) { c.checked = !every; });
+            recount();
+        });
     });
     // Granting an action also ticks "view" of that module.
     boxes.forEach(function (c) {
         c.addEventListener('change', function () {
             var module = c.value.split('.')[0], view = form.querySelector('[value="' + module + '.view"]');
-            if (c.checked && view) view.checked = true;
+            if (c.checked && view && !view.disabled) view.checked = true;
             if (!c.checked && c.value === module + '.view') {
                 boxes.forEach(function (o) { if (o.value.indexOf(module + '.') === 0) o.checked = false; });
             }
+            recount();
         });
     });
-    // Picking a different role loads that role's suggested permissions.
-    role.addEventListener('change', function () {
-        var set = presets[role.value];
-        if (set) boxes.forEach(function (c) { c.checked = set.indexOf(c.value) !== -1; });
-        sync();
-    });
+    role.addEventListener('change', sync);
     sync();
+    recount();
 })();
 </script>
 @endsection

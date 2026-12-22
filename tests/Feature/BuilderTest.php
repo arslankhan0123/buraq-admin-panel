@@ -172,7 +172,7 @@ class BuilderTest extends TestCase
     {
         $this->seed();
         $form = $this->makeForm();
-        $staff = User::factory()->create(['role' => 'staff', 'permissions' => ['forms.view']]);
+        $staff = User::factory()->permitted(['forms.view'])->create();
 
         $this->actingAs($staff)->get(route('admin.forms.index'))->assertOk();
         $this->get(route('admin.forms.show', $form))->assertOk();
@@ -212,7 +212,7 @@ class BuilderTest extends TestCase
     {
         $this->seed();
         $form = $this->makeForm();
-        $staff = User::factory()->create(['role' => 'staff', 'permissions' => ['forms.view'], 'password' => 'pass-12345']);
+        $staff = User::factory()->create(['password' => 'pass-12345']);
         $token = $this->postJson('/api/login', ['email' => $staff->email, 'password' => 'pass-12345', 'device_name' => 'test'])->json('data.token');
         $h = ['Authorization' => 'Bearer '.$token];
 
@@ -229,8 +229,8 @@ class BuilderTest extends TestCase
         $this->postJson("/api/forms/{$form->id}/submissions", ['data' => ['assignee' => $id]], $h)->assertCreated();
         $this->assertSame(1, $form->submissions()->count());
 
-        // No reports permission.
-        $this->getJson('/api/reports', $h)->assertForbidden();
+        // The API has no permissions: this user has no role rights at all and still sees reports.
+        $this->getJson('/api/reports', $h)->assertOk(); // the API has no permissions: any signed-in user
     }
 
     public function test_mobile_api_runs_a_report(): void
@@ -293,7 +293,7 @@ class BuilderTest extends TestCase
         $this->get(route('admin.forms.submissions.file', [$form, $sub, 'cnic']).'?inline=1')->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
 
         // Users without the "see submissions" permission cannot download it.
-        $staff = User::factory()->create(['role' => 'staff', 'permissions' => ['forms.view']]);
+        $staff = User::factory()->permitted(['forms.view'])->create();
         $this->actingAs($staff)->get(route('admin.forms.submissions.file', [$form, $sub, 'cnic']))->assertForbidden();
         $this->get(route('admin.forms.submissions.show', [$form, $sub]))->assertForbidden();
 
@@ -313,6 +313,93 @@ class BuilderTest extends TestCase
         $this->post("/api/forms/{$form->id}/submissions", ['data' => ['photo' => UploadedFile::fake()->image('site.jpg')]],
             ['Authorization' => 'Bearer '.$token, 'Accept' => 'application/json'])->assertCreated();
         $this->assertSame('site.jpg', $form->submissions()->first()->data['photo']['name']);
+    }
+
+    public function test_file_input_can_be_single_or_multiple_and_all_files_are_stored(): void
+    {
+        Storage::fake('local');
+        $admin = $this->admin();
+
+        // The builder saves the choice (only for file inputs).
+        $this->actingAs($admin)->post(route('admin.forms.store'), [
+            'name' => 'Photos', 'status' => 'active', 'kind' => 'fill',
+            'fields' => [
+                ['label' => 'Cover', 'type' => 'file', 'multiple' => 0],
+                ['label' => 'Gallery', 'type' => 'file', 'multiple' => 1],
+                ['label' => 'Note', 'type' => 'text', 'multiple' => 1],
+            ],
+        ])->assertRedirect();
+        $form = DynamicForm::where('name', 'Photos')->firstOrFail();
+        $this->assertSame([false, true, false], $form->fields->pluck('multiple')->all());
+        $this->get(route('admin.forms.edit', $form))->assertOk()->assertSee('Multiple files', false);
+        $this->get(route('admin.forms.show', $form))->assertOk()->assertSee('name="data[gallery][]"', false)->assertSee('multiple', false);
+
+        // Several files in one answer; each is checked.
+        $this->post(route('admin.forms.submit', $form), ['data' => [
+            'gallery' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->create('run.php', 5)],
+        ]])->assertSessionHasErrors('data.gallery.1');
+        $this->post(route('admin.forms.submit', $form), ['data' => [
+            'gallery' => array_map(fn ($i) => UploadedFile::fake()->image("p{$i}.jpg"), range(1, 11)),
+        ]])->assertSessionHasErrors('data.gallery');
+        // A single input does not accept a list.
+        $this->post(route('admin.forms.submit', $form), ['data' => ['cover' => [UploadedFile::fake()->image('a.jpg')]]])->assertSessionHasErrors('data.cover');
+        $this->assertSame(0, $form->submissions()->count());
+
+        $this->post(route('admin.forms.submit', $form), ['data' => [
+            'cover' => UploadedFile::fake()->image('cover.png'),
+            'gallery' => [UploadedFile::fake()->image('one.jpg'), UploadedFile::fake()->image('two.jpg'), UploadedFile::fake()->create('plan.pdf', 20, 'application/pdf')],
+        ]])->assertRedirect();
+
+        $sub = $form->submissions()->firstOrFail();
+        $this->assertSame('cover.png', $sub->data['cover']['name']);                               // single: one file
+        $this->assertSame(['one.jpg', 'two.jpg', 'plan.pdf'], array_column($sub->data['gallery'], 'name')); // multiple: a list
+        foreach ($sub->data['gallery'] as $file) {
+            Storage::disk('local')->assertExists($file['path']);
+        }
+
+        // List, detail and per-file download.
+        $this->get(route('admin.forms.submissions', $form))->assertOk()->assertSee('3 files');
+        $this->get(route('admin.forms.submissions.show', [$form, $sub]))->assertOk()->assertSee('one.jpg')->assertSee('two.jpg')->assertSee('plan.pdf')->assertSee('i=2', false);
+        $url = route('admin.forms.submissions.file', [$form, $sub, 'gallery']);
+        $this->get($url)->assertOk()->assertDownload('one.jpg');
+        $this->get($url.'?i=2')->assertOk()->assertDownload('plan.pdf');
+        $this->get($url.'?i=1&inline=1')->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->get($url.'?i=3')->assertNotFound();
+        $this->get(route('admin.forms.submissions.export', $form))->assertOk();
+
+        // A single file sent to a multiple input still works (a list of one).
+        $this->post(route('admin.forms.submit', $form), ['data' => ['gallery' => UploadedFile::fake()->image('solo.jpg')]])->assertRedirect();
+        $this->assertSame(['solo.jpg'], array_column($form->submissions()->latest('id')->first()->data['gallery'], 'name'));
+
+        // Switching an input between single and multiple keeps old answers readable.
+        $form->fields()->where('key', 'gallery')->update(['multiple' => false]);
+        $this->get(route('admin.forms.submissions.show', [$form, $sub]))->assertOk()->assertSee('two.jpg');
+
+        // Deleting the answer removes every file.
+        $paths = array_column($sub->data['gallery'], 'path');
+        $this->delete(route('admin.forms.submissions.destroy', [$form, $sub]))->assertRedirect();
+        foreach ($paths as $path) {
+            Storage::disk('local')->assertMissing($path);
+        }
+    }
+
+    public function test_mobile_api_accepts_multiple_files_and_reports_the_flag(): void
+    {
+        Storage::fake('local');
+        $this->seed();
+        $form = DynamicForm::create(['type' => 'form', 'name' => 'Docs', 'status' => 'active']);
+        $form->fields()->create(['key' => 'photos', 'label' => 'Photos', 'type' => 'file', 'multiple' => true, 'required' => true, 'sort_order' => 0]);
+        $form->fields()->create(['key' => 'cover', 'label' => 'Cover', 'type' => 'file', 'sort_order' => 1]);
+        $token = $this->postJson('/api/login', ['email' => 'admin@buraq.test', 'password' => 'Admin@12345'])->json('data.token');
+        $h = ['Authorization' => 'Bearer '.$token, 'Accept' => 'application/json'];
+
+        $fields = $this->getJson("/api/forms/{$form->id}", $h)->assertOk()->json('data.form.fields');
+        $this->assertTrue($fields[0]['multiple']);
+        $this->assertFalse($fields[1]['multiple']);
+
+        $this->post("/api/forms/{$form->id}/submissions", ['data' => ['photos' => []]], $h)->assertStatus(422)->assertJsonPath('code', 'validation_failed');
+        $this->post("/api/forms/{$form->id}/submissions", ['data' => ['photos' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.jpg')]]], $h)->assertCreated();
+        $this->assertSame(['a.jpg', 'b.jpg'], array_column($form->submissions()->first()->data['photos'], 'name'));
     }
 
     public function test_key_follows_the_label_stays_unique_and_old_answers_follow_the_rename(): void
@@ -403,7 +490,7 @@ class BuilderTest extends TestCase
         $this->post(route('admin.reports.submit', $data), ['data' => []])->assertNotFound();
 
         // Permissions: view lets people fill it, only "see submissions" opens the answers.
-        $staff = User::factory()->create(['role' => 'staff', 'permissions' => ['reports.view']]);
+        $staff = User::factory()->permitted(['reports.view'])->create();
         $this->actingAs($staff)->get(route('admin.reports.show', $report))->assertOk();
         $this->post(route('admin.reports.submit', $report), ['data' => ['site' => (string) $site->id]])->assertRedirect();
         $this->get(route('admin.reports.submissions', $report))->assertForbidden();

@@ -14,7 +14,7 @@ class DashboardController extends Controller
     public function index(): View
     {
         $stats = [
-            'users' => User::count(),
+            'users' => User::where('role', '!=', User::ROLE_MASTER)->count(),
             'companies' => Company::count(),
             'sites' => Site::count(),
             'online' => UserLocation::query()
@@ -24,7 +24,7 @@ class DashboardController extends Controller
 
         $sitesByCompany = Company::withCount('sites')->orderByDesc('sites_count')->take(6)->get();
         $recentSites = Site::with('company')->latest()->take(5)->get();
-        $recentUsers = User::latest()->take(5)->get();
+        $recentUsers = User::where('role', '!=', User::ROLE_MASTER)->latest()->take(5)->get();
 
         return view('admin.dashboard', compact('stats', 'sitesByCompany', 'recentSites', 'recentUsers'));
     }

@@ -36,7 +36,12 @@
                         @php $v = $s->data[$f->key] ?? null; @endphp
                         <td data-label="{{ $f->label }}">
                             @if ($f->type === 'file')
-                                @if (! empty($v['path']))<a class="ans-chip" href="{{ $viewUrl }}" title="{{ $v['name'] }}">{{ pathinfo($v['name'], PATHINFO_EXTENSION) ?: 'file' }} · {{ \Illuminate\Support\Str::limit(pathinfo($v['name'], PATHINFO_FILENAME), 18) }}</a>@else<span class="dim">—</span>@endif
+                                @php $files = \App\Models\DynamicField::filesOf($v); @endphp
+                                @if ($files)
+                                    <a class="ans-chip" href="{{ $viewUrl }}" title="{{ collect($files)->pluck('name')->implode(', ') }}">
+                                        @if (count($files) > 1){{ count($files) }} files@else{{ pathinfo($files[0]['name'] ?? '', PATHINFO_EXTENSION) ?: 'file' }} · {{ \Illuminate\Support\Str::limit(pathinfo($files[0]['name'] ?? '', PATHINFO_FILENAME), 18) }}@endif
+                                    </a>
+                                @else<span class="dim">—</span>@endif
                             @elseif ($f->type === 'checkbox')
                                 <span class="badge {{ $v ? 'badge-success' : 'badge-muted' }}">{{ $v ? 'Yes' : 'No' }}</span>
                             @elseif ($f->type === 'select' || $f->type === 'multiselect')

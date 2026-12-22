@@ -84,6 +84,17 @@
                 @foreach ($typeOptions as $v => $l)<option value="{{ $v }}">{{ $l }}</option>@endforeach
             </select></div>
 
+            @unless ($isData)
+            <div class="field span-2" data-file hidden>
+                <label>How many files can be uploaded?</label>
+                <select class="select" data-n="multiple">
+                    <option value="0">Single file</option>
+                    <option value="1">Multiple files (up to {{ \App\Models\DynamicField::FILE_MAX_FILES }})</option>
+                </select>
+                <span class="hint">With "multiple", the user picks several files or images at once (the app sends data[KEY][] once per file).</span>
+            </div>
+            @endunless
+
             @if ($isData)
             <div class="field"><label>Filters the column</label><select class="select" data-n="filter_column"></select></div>
             <div class="field"><label>Matches when the column</label><select class="select" data-n="filter_operator"></select></div>
@@ -174,6 +185,8 @@
         // A report filter on a relation/enum column already knows its options.
         var colKnows = col && (col.type === 'relation' || col.type === 'enum');
         row.querySelector('[data-choice]').hidden = !choice;
+        var fileBox = row.querySelector('[data-file]');
+        if (fileBox) fileBox.hidden = type !== 'file';
         row.querySelector('[data-static]').hidden = !(choice && src === 'static');
         row.querySelectorAll('[data-module]').forEach(function (e) { e.hidden = !(choice && src === 'module'); });
         var hint = row.querySelector('[data-static] .hint');

@@ -92,7 +92,7 @@ class BuilderController extends Controller
         $item = $this->owned($request, $dynamic)->load('fields');
 
         $fields = old('fields', $item->fields->map(fn (DynamicField $f) => [
-            'id' => $f->id, 'label' => $f->label, 'type' => $f->type, 'required' => $f->required ? 1 : 0,
+            'id' => $f->id, 'label' => $f->label, 'type' => $f->type, 'required' => $f->required ? 1 : 0, 'multiple' => $f->multiple ? 1 : 0,
             'placeholder' => $f->placeholder, 'help' => $f->help, 'options_source' => $f->options_source,
             'options_text' => collect($f->options ?? [])->map(fn ($o) => $o['value'] === $o['label'] ? $o['label'] : $o['value'].'|'.$o['label'])->implode("\n"),
             'source_module' => $f->source_module, 'only_active' => $f->only_active ? 1 : 0,
@@ -134,6 +134,7 @@ class BuilderController extends Controller
             'fields.*.id' => ['nullable', 'integer'],
             'fields.*.type' => ['required', Rule::in($types)],
             'fields.*.required' => ['nullable', 'boolean'],
+            'fields.*.multiple' => ['nullable', 'boolean'],
             'fields.*.placeholder' => ['nullable', 'string', 'max:190'],
             'fields.*.help' => ['nullable', 'string', 'max:190'],
             'fields.*.options_source' => ['nullable', Rule::in(['static', 'module'])],
@@ -162,6 +163,7 @@ class BuilderController extends Controller
                 'label' => trim($f['label']),
                 'type' => $f['type'],
                 'required' => (bool) ($f['required'] ?? false),
+                'multiple' => $f['type'] === 'file' && (bool) ($f['multiple'] ?? false),
                 'placeholder' => $f['placeholder'] ?? null,
                 'help' => $f['help'] ?? null,
                 'options_source' => 'static',
@@ -371,8 +373,13 @@ class BuilderController extends Controller
     {
         $rules = [];
         foreach ($form->fields as $field) {
+            // One file sent to a "multiple files" input is simply a list of one.
+            if ($field->isMultiFile() && ($input[$field->key] ?? null) instanceof UploadedFile) {
+                $input[$field->key] = [$input[$field->key]];
+            }
+
             $rules["data.{$field->key}"] = $field->rules();
-            if ($field->type === 'multiselect') {
+            if ($field->type === 'multiselect' || $field->isMultiFile()) {
                 $rules["data.{$field->key}.*"] = $field->itemRules();
             }
         }
@@ -385,12 +392,21 @@ class BuilderController extends Controller
             $value = $input[$f->key] ?? null;
 
             if ($f->type === 'file') {
-                // Stored privately; only people who can see submissions can download it.
-                return [$f->key => $value instanceof UploadedFile ? [
-                    'path' => $value->store("dynamic/{$form->id}"),
-                    'name' => Str::limit($value->getClientOriginalName(), 150, ''),
-                    'size' => $value->getSize(),
-                ] : null];
+                // Stored privately; only people who can see submissions can download them.
+                $store = fn (UploadedFile $file) => [
+                    'path' => $file->store("dynamic/{$form->id}"),
+                    'name' => Str::limit($file->getClientOriginalName(), 150, ''),
+                    'size' => $file->getSize(),
+                ];
+
+                if ($f->multiple) {
+                    $files = collect(is_array($value) ? $value : [$value])->filter(fn ($v) => $v instanceof UploadedFile);
+
+                    // A list of files, in the order they were sent.
+                    return [$f->key => $files->isEmpty() ? null : $files->map($store)->values()->all()];
+                }
+
+                return [$f->key => $value instanceof UploadedFile ? $store($value) : null];
             }
 
             return [$f->key => $f->clean($value)];
@@ -446,8 +462,9 @@ class BuilderController extends Controller
         abort_unless($submission->dynamic_form_id === $dynamic->id, 404);
         abort_unless($dynamic->fields->contains(fn ($f) => $f->key === $key && $f->type === 'file'), 404);
 
-        $file = $submission->data[$key] ?? null;
-        abort_unless(is_array($file) && str_starts_with($file['path'] ?? '', "dynamic/{$dynamic->id}/") && Storage::exists($file['path']), 404);
+        // ?i=N picks the Nth file (from 0) of a "multiple files" answer.
+        $file = DynamicField::filesOf($submission->data[$key] ?? null)[$request->integer('i')] ?? null;
+        abort_unless($file && str_starts_with($file['path'], "dynamic/{$dynamic->id}/") && Storage::exists($file['path']), 404);
 
         $name = $file['name'] ?? basename($file['path']);
 

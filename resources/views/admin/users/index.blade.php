@@ -12,7 +12,7 @@
         <div class="input-icon" style="flex:1;max-width:320px"><x-icon name="search" /><input class="input" name="q" value="{{ request('q') }}" placeholder="Search name or email"></div>
         <select name="role" class="select" style="max-width:170px">
             <option value="">All roles</option>
-            @foreach (\App\Models\User::ROLES as $k => $v)
+            @foreach (collect(\App\Models\Role::options())->except(\App\Models\Role::MASTER) as $k => $v)
                 <option value="{{ $k }}" @selected(request('role') === $k)>{{ $v }}</option>
             @endforeach
         </select>

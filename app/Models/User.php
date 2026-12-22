@@ -6,12 +6,13 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 /**
- * Every person who can sign in: the admin seeded at install time and the
- * users created from the panel. Roles: master_admin, admin, manager, staff.
+ * Every person who can sign in: the master admin seeded at install time and the users
+ * created from the panel. The role is a label; what a user may do is their own list of permissions.
  */
 #[Fillable(['name', 'email', 'phone', 'role', 'status', 'permissions', 'password', 'email_verified_at', 'last_login_at'])]
 #[Hidden(['password', 'remember_token'])]
@@ -20,19 +21,7 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    public const ROLE_MASTER = 'master_admin';
-
-    public const ROLE_ADMIN = 'admin';
-
-    /** Roles that can do everything in the panel (no permissions need to be ticked for them). */
-    public const ADMIN_ROLES = [self::ROLE_MASTER, self::ROLE_ADMIN];
-
-    public const ROLES = [
-        'master_admin' => 'Master admin',
-        'admin' => 'Admin',
-        'manager' => 'Manager',
-        'staff' => 'Staff',
-    ];
+    public const ROLE_MASTER = Role::MASTER;
 
     /**
      * Every module and the actions that can be granted on it.
@@ -47,13 +36,8 @@ class User extends Authenticatable
         'locations' => ['label' => 'Live locations', 'actions' => ['view' => 'View']],
         'forms' => ['label' => 'Forms', 'actions' => ['view' => 'View & fill', 'submissions' => 'See submissions', 'create' => 'Build', 'edit' => 'Edit', 'delete' => 'Delete']],
         'reports' => ['label' => 'Reports', 'actions' => ['view' => 'View, fill & run', 'submissions' => 'See submissions', 'create' => 'Build', 'edit' => 'Edit', 'delete' => 'Delete']],
+        'roles' => ['label' => 'Roles', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
         'settings' => ['label' => 'Settings', 'actions' => ['smtp' => 'Email (SMTP)']],
-    ];
-
-    /** Starting permissions suggested when a role is picked (admins always have everything). */
-    public const ROLE_PRESETS = [
-        'manager' => ['companies.view', 'companies.create', 'companies.edit', 'companies.delete', 'sites.view', 'sites.create', 'sites.edit', 'sites.delete', 'locations.view', 'forms.view', 'forms.submissions', 'reports.view', 'reports.submissions'],
-        'staff' => ['companies.view', 'sites.view', 'forms.view', 'reports.view'],
     ];
 
     /** @return list<string> every valid permission key */
@@ -105,42 +89,65 @@ class User extends Authenticatable
         return $this->status === 'active';
     }
 
-    /** Master admins and admins: everything is allowed. */
-    public function isAdmin(): bool
+    /** The role record (the label shown for this user). */
+    public function roleRecord(): BelongsTo
     {
-        return in_array($this->role, self::ADMIN_ROLES, true);
+        return $this->belongsTo(Role::class, 'role', 'slug');
     }
 
-    /** The top account. Only a master admin can create, change or delete another master admin. */
+    /** The top account: full access, and the only one that can manage other master admins. */
     public function isMasterAdmin(): bool
     {
-        return $this->role === self::ROLE_MASTER;
+        return $this->role === Role::MASTER;
     }
 
-    /** May $actor edit or delete this account? */
+    /** @return list<string> every permission this user has (all of them for a master admin) */
+    public function permissionKeys(): array
+    {
+        if ($this->isMasterAdmin()) {
+            return self::allPermissions();
+        }
+
+        return array_values(array_intersect(self::allPermissions(), $this->permissions ?? []));
+    }
+
+    /** Master admins can do everything; everyone else only what was ticked for them. */
+    public function hasPermission(string $key): bool
+    {
+        return $this->isMasterAdmin() || in_array($key, $this->permissionKeys(), true);
+    }
+
+    /** Master admins, and users who were given at least one permission, may sign in to the panel. */
+    public function hasPanelAccess(): bool
+    {
+        return $this->isMasterAdmin() || $this->permissionKeys() !== [];
+    }
+
+    /** May $actor edit or delete this account? Never an account that can do more than the actor. */
     public function canBeManagedBy(self $actor): bool
     {
         if ($actor->isMasterAdmin()) {
             return true;
         }
 
-        return ! $this->isMasterAdmin() && ($actor->isAdmin() || ! $this->isAdmin());
+        return ! $this->isMasterAdmin() && array_diff($this->permissionKeys(), $actor->permissionKeys()) === [];
+    }
+
+    /**
+     * The roles this user may give to somebody. The role is only a label, so everything but the
+     * master admin role; only a master admin can hand out that one.
+     *
+     * @return array<string, string> slug => name
+     */
+    public function assignableRoles(): array
+    {
+        return Role::query()
+            ->when(! $this->isMasterAdmin(), fn ($q) => $q->where('slug', '!=', Role::MASTER))
+            ->orderByDesc('is_system')->orderBy('name')->pluck('name', 'slug')->all();
     }
 
     public function roleLabel(): string
     {
-        return self::ROLES[$this->role] ?? ucfirst((string) $this->role);
-    }
-
-    /** Admins can do everything; everyone else only what was granted to them. */
-    public function hasPermission(string $key): bool
-    {
-        return $this->isAdmin() || in_array($key, $this->permissions ?? [], true);
-    }
-
-    /** Admins, and users who were granted at least one permission, may sign in to the panel. */
-    public function hasPanelAccess(): bool
-    {
-        return $this->isAdmin() || ! empty($this->permissions);
+        return $this->roleRecord?->name ?? ($this->isMasterAdmin() ? 'Master admin' : ucfirst(str_replace('_', ' ', (string) $this->role)));
     }
 }

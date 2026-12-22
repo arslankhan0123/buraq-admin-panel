@@ -27,6 +27,9 @@ class DynamicField extends Model
 
     public const FILE_MAX_KB = 10240;
 
+    /** Most files one answer may hold in a "multiple files" input. */
+    public const FILE_MAX_FILES = 10;
+
     /** Input types a report filter can use. */
     public const REPORT_TYPES = [
         'text' => 'Text',
@@ -36,13 +39,13 @@ class DynamicField extends Model
     ];
 
     protected $fillable = [
-        'dynamic_form_id', 'key', 'label', 'type', 'required', 'placeholder', 'help', 'options_source', 'options',
+        'dynamic_form_id', 'key', 'label', 'type', 'required', 'multiple', 'placeholder', 'help', 'options_source', 'options',
         'source_module', 'only_active', 'filter_column', 'filter_operator', 'sort_order',
     ];
 
     protected function casts(): array
     {
-        return ['required' => 'boolean', 'only_active' => 'boolean', 'options' => 'array'];
+        return ['required' => 'boolean', 'multiple' => 'boolean', 'only_active' => 'boolean', 'options' => 'array'];
     }
 
     public function form(): BelongsTo
@@ -105,9 +108,12 @@ class DynamicField extends Model
                 $rules = ['nullable', 'boolean'];
                 break;
             case 'file':
-                $rules[] = 'file';
-                $rules[] = 'max:'.self::FILE_MAX_KB;
-                $rules[] = 'mimes:'.self::FILE_TYPES;
+                if ($this->multiple) {
+                    $rules[] = 'array';
+                    $rules[] = 'max:'.self::FILE_MAX_FILES;
+                } else {
+                    $rules = array_merge($rules, $this->fileRules());
+                }
                 break;
             default:
                 $rules[] = 'string';
@@ -117,10 +123,43 @@ class DynamicField extends Model
         return $rules;
     }
 
-    /** Extra rules for each item of a multi-select. */
+    /** Rules for one uploaded file. */
+    public function fileRules(): array
+    {
+        return ['file', 'max:'.self::FILE_MAX_KB, 'mimes:'.self::FILE_TYPES];
+    }
+
+    /** True for an upload input that takes several files. */
+    public function isMultiFile(): bool
+    {
+        return $this->type === 'file' && $this->multiple;
+    }
+
+    /** Extra rules for each item of a multi-select or each file of a multi-file input. */
     public function itemRules(): array
     {
-        return $this->type === 'multiselect' ? [Rule::in(array_keys($this->choices()))] : [];
+        if ($this->type === 'multiselect') {
+            return [Rule::in(array_keys($this->choices()))];
+        }
+
+        return $this->isMultiFile() ? array_merge(['required'], $this->fileRules()) : [];
+    }
+
+    /**
+     * The stored files of an answer as a list, whatever shape it was saved in
+     * (one file from before the input became "multiple", or a list of files).
+     *
+     * @return list<array{path: string, name?: string, size?: int}>
+     */
+    public static function filesOf(mixed $value): array
+    {
+        if (! is_array($value) || $value === []) {
+            return [];
+        }
+
+        $list = isset($value['path']) ? [$value] : $value;
+
+        return array_values(array_filter($list, fn ($f) => is_array($f) && ! empty($f['path'])));
     }
 
     /** Turns a validated input value into what gets stored. */
@@ -146,7 +185,7 @@ class DynamicField extends Model
         }
 
         if ($this->type === 'file') {
-            return is_array($value) ? (string) ($value['name'] ?? '') : '';
+            return collect(self::filesOf($value))->map(fn ($f) => (string) ($f['name'] ?? basename($f['path'])))->implode(', ');
         }
 
         if ($this->isChoice()) {

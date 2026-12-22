@@ -50,7 +50,8 @@ class ApiDocs
                 'options' => [['value' => 'Lahore', 'label' => 'Lahore'], ['value' => 'Karachi', 'label' => 'Karachi']]],
             ['key' => 'site', 'label' => 'Site', 'type' => 'select', 'required' => false, 'placeholder' => null, 'help' => null,
                 'options' => [['value' => '2', 'label' => 'Echo Jarvis'], ['value' => '1', 'label' => 'Yuri Keith']]],
-            ['key' => 'image', 'label' => 'Image', 'type' => 'file', 'required' => true, 'placeholder' => null, 'help' => null, 'options' => null],
+            ['key' => 'image', 'label' => 'Image', 'type' => 'file', 'required' => true, 'multiple' => false, 'placeholder' => null, 'help' => null, 'options' => null],
+            ['key' => 'photos', 'label' => 'Photos', 'type' => 'file', 'required' => false, 'multiple' => true, 'placeholder' => null, 'help' => null, 'options' => null],
         ];
     }
 
@@ -59,7 +60,6 @@ class ApiDocs
     {
         $auth401 = [401, 'unauthenticated', 'Token missing, wrong or expired'];
         $inactive = [403, 'user_inactive', 'The account is inactive'];
-        $perm = fn (string $p) => [403, 'forbidden', "The user does not have the \"$p\" permission"];
         $notFound = [404, 'not_found', 'No record with this id'];
 
         return [
@@ -177,24 +177,24 @@ class ApiDocs
             ],
             [
                 'name' => 'Forms',
-                'intro' => 'Forms are built in the admin panel. Dropdown options are read from the database on every request, so a user, company or site added later shows up without changing the form. The user needs the "forms.view" permission.',
+                'intro' => 'Forms are built in the admin panel. Dropdown options are read from the database on every request, so a user, company or site added later shows up without changing the form.',
                 'endpoints' => [
                     [
-                        'title' => 'List forms', 'method' => 'GET', 'path' => 'forms', 'auth' => true, 'permission' => 'forms.view',
+                        'title' => 'List forms', 'method' => 'GET', 'path' => 'forms', 'auth' => true,
                         'description' => 'Active forms the user can fill.', 'params' => [],
                         'response' => self::ok('Forms fetched.', ['count' => 1, 'forms' => [['id' => 1, 'type' => 'form', 'name' => 'Site visit', 'description' => 'Daily visit report', 'kind' => 'fill']]]),
-                        'errors' => [$auth401, $perm('forms.view')],
+                        'errors' => [$auth401],
                     ],
                     [
-                        'title' => 'Show form', 'method' => 'GET', 'path' => 'forms/{id}', 'auth' => true, 'permission' => 'forms.view',
-                        'description' => 'The form with its inputs. Input types: text, textarea, number, email, date, select, multiselect, checkbox, file. For select and multiselect, options holds the allowed values right now.',
+                        'title' => 'Show form', 'method' => 'GET', 'path' => 'forms/{id}', 'auth' => true,
+                        'description' => 'The form with its inputs. Input types: text, textarea, number, email, date, select, multiselect, checkbox, file. For select and multiselect, options holds the allowed values right now. For a file input, multiple tells whether it takes one file (false) or several (true).',
                         'params' => [self::p('id', 'path', 'integer', true, 'Form id.')],
                         'response' => self::ok('Form fetched.', ['form' => ['id' => 1, 'type' => 'form', 'name' => 'Site visit', 'description' => 'Daily visit report', 'kind' => 'fill', 'fields' => self::formFields()]]),
-                        'errors' => [$auth401, $perm('forms.view'), $notFound],
+                        'errors' => [$auth401, $notFound],
                     ],
                     [
-                        'title' => 'Submit form', 'method' => 'POST', 'path' => 'forms/{id}/submissions', 'auth' => true, 'permission' => 'forms.view',
-                        'description' => 'Sends one set of answers. Name every input data[KEY] with the key from "Show form". A dropdown takes the option value, a multi-select takes data[KEY][] once per value, a checkbox takes 1 or 0. If the form has a file input, send the request as multipart/form-data (do not set a JSON Content-Type); files can be jpg, png, gif, webp, pdf, doc, docx, xls, xlsx, csv, txt or zip, up to 10 MB. Without a file input you may also send JSON.',
+                        'title' => 'Submit form', 'method' => 'POST', 'path' => 'forms/{id}/submissions', 'auth' => true,
+                        'description' => 'Sends one set of answers. Name every input data[KEY] with the key from "Show form". A dropdown takes the option value, a multi-select takes data[KEY][] once per value, a checkbox takes 1 or 0. If the form has a file input, send the request as multipart/form-data (do not set a JSON Content-Type); files can be jpg, png, gif, webp, pdf, doc, docx, xls, xlsx, csv, txt or zip, up to 10 MB each. A file input with multiple: false takes one file as data[KEY]; with multiple: true send every file under the same name, data[KEY][], once per file (up to 10 files; sending a single file is fine too). Without a file input you may also send JSON.',
                         'params' => [
                             self::p('id', 'path', 'integer', true, 'Form id.'),
                             self::p('data[KEY]', 'body', 'any', false, 'The answer for each input. Required inputs must be present.'),
@@ -202,37 +202,38 @@ class ApiDocs
                         'body_type' => 'multipart',
                         'body' => ['data[city]' => 'Lahore', 'data[site]' => '2', 'data[image]' => '@photo.jpg'],
                         'response' => self::ok('Submitted.', ['submission' => ['id' => 7]]),
-                        'errors' => [$auth401, $perm('forms.view'), $notFound, [422, 'validation_failed', 'A required input is empty, a value is not an allowed option, or the file is not allowed; errors lists each "data.KEY"']],
+                        'errors' => [$auth401, $notFound, [422, 'validation_failed', 'A required input is empty, a value is not an allowed option, or the file is not allowed; errors lists each "data.KEY"']],
                     ],
                 ],
             ],
             [
                 'name' => 'Reports',
-                'intro' => 'A report is one of two kinds, shown as "kind" in the list. "fill": a report form the user fills in and submits, exactly like a form. "data": a report that lists records, run with filters. Reports are built in the admin panel. The user needs the "reports.view" permission.',
+                'intro' => 'A report is one of two kinds, shown as "kind" in the list. "fill": a report form the user fills in and submits, exactly like a form. "data": a report that lists records, run with filters. Reports are built in the admin panel.',
                 'endpoints' => [
                     [
-                        'title' => 'List reports', 'method' => 'GET', 'path' => 'reports', 'auth' => true, 'permission' => 'reports.view',
+                        'title' => 'List reports', 'method' => 'GET', 'path' => 'reports', 'auth' => true,
                         'description' => 'Active reports of both kinds. Use kind to decide what to do: "fill" is submitted, "data" is run.', 'params' => [],
                         'response' => self::ok('Reports fetched.', ['count' => 2, 'reports' => [
                             ['id' => 2, 'type' => 'report', 'name' => 'Daily site report', 'description' => null, 'kind' => 'fill'],
                             ['id' => 3, 'type' => 'report', 'name' => 'Sites report', 'description' => null, 'kind' => 'data'],
                         ]]),
-                        'errors' => [$auth401, $perm('reports.view')],
+                        'errors' => [$auth401],
                     ],
                     [
-                        'title' => 'Show report', 'method' => 'GET', 'path' => 'reports/{id}', 'auth' => true, 'permission' => 'reports.view',
+                        'title' => 'Show report', 'method' => 'GET', 'path' => 'reports/{id}', 'auth' => true,
                         'description' => 'The report with its inputs (fields). For a "fill" report these are the inputs to fill in, with the same types as a form (text, textarea, number, email, date, select, multiselect, checkbox, file). For a "data" report they are the filters. Dropdown options are read from the database on every request.',
                         'params' => [self::p('id', 'path', 'integer', true, 'Report id.')],
                         'response' => self::ok('Report fetched.', ['report' => ['id' => 2, 'type' => 'report', 'name' => 'Daily site report', 'description' => null, 'kind' => 'fill', 'fields' => [
-                            ['key' => 'site', 'label' => 'Site', 'type' => 'select', 'required' => true, 'placeholder' => null, 'help' => null, 'options' => [['value' => '5', 'label' => 'Plant 1'], ['value' => '6', 'label' => 'Plant 2']]],
-                            ['key' => 'notes', 'label' => 'Notes', 'type' => 'textarea', 'required' => false, 'placeholder' => null, 'help' => null, 'options' => null],
-                            ['key' => 'photo', 'label' => 'Photo', 'type' => 'file', 'required' => false, 'placeholder' => null, 'help' => null, 'options' => null],
+                            ['key' => 'site', 'label' => 'Site', 'type' => 'select', 'required' => true, 'multiple' => false, 'placeholder' => null, 'help' => null, 'options' => [['value' => '5', 'label' => 'Plant 1'], ['value' => '6', 'label' => 'Plant 2']]],
+                            ['key' => 'notes', 'label' => 'Notes', 'type' => 'textarea', 'required' => false, 'multiple' => false, 'placeholder' => null, 'help' => null, 'options' => null],
+                            ['key' => 'photo', 'label' => 'Photo', 'type' => 'file', 'required' => false, 'multiple' => false, 'placeholder' => null, 'help' => null, 'options' => null],
+                            ['key' => 'site_photos', 'label' => 'Site photos', 'type' => 'file', 'required' => false, 'multiple' => true, 'placeholder' => null, 'help' => null, 'options' => null],
                         ]]]),
-                        'errors' => [$auth401, $perm('reports.view'), $notFound],
+                        'errors' => [$auth401, $notFound],
                     ],
                     [
-                        'title' => 'Submit report', 'method' => 'POST', 'path' => 'reports/{id}/submissions', 'auth' => true, 'permission' => 'reports.view',
-                        'description' => 'Submits a "fill" report. Same body as "Submit form": name every input data[KEY] with the key from "Show report". Dropdowns take the option value, a multi-select data[KEY][] per value, a checkbox 1 or 0. With a file input use multipart/form-data (jpg, png, gif, webp, pdf, doc, docx, xls, xlsx, csv, txt, zip; up to 10 MB). A "data" report cannot be submitted (422 not_fillable).',
+                        'title' => 'Submit report', 'method' => 'POST', 'path' => 'reports/{id}/submissions', 'auth' => true,
+                        'description' => 'Submits a "fill" report. Same body as "Submit form": name every input data[KEY] with the key from "Show report". Dropdowns take the option value, a multi-select data[KEY][] per value, a checkbox 1 or 0. With a file input use multipart/form-data (jpg, png, gif, webp, pdf, doc, docx, xls, xlsx, csv, txt, zip; up to 10 MB each). A file input with multiple: true takes up to 10 files, sent as data[KEY][] once per file. A "data" report cannot be submitted (422 not_fillable).',
                         'params' => [
                             self::p('id', 'path', 'integer', true, 'Report id.'),
                             self::p('data[KEY]', 'body', 'any', false, 'The answer for each input. Required inputs must be present.'),
@@ -240,10 +241,10 @@ class ApiDocs
                         'body_type' => 'multipart',
                         'body' => ['data[site]' => '5', 'data[notes]' => 'Work finished', 'data[photo]' => '@photo.jpg'],
                         'response' => self::ok('Submitted.', ['submission' => ['id' => 9]]),
-                        'errors' => [$auth401, $perm('reports.view'), $notFound, [422, 'not_fillable', 'The report is a "data" report'], [422, 'validation_failed', 'A required input is empty, a value is not allowed or the file is not allowed; errors lists each "data.KEY"']],
+                        'errors' => [$auth401, $notFound, [422, 'not_fillable', 'The report is a "data" report'], [422, 'validation_failed', 'A required input is empty, a value is not allowed or the file is not allowed; errors lists each "data.KEY"']],
                     ],
                     [
-                        'title' => 'Run report', 'method' => 'GET', 'path' => 'reports/{id}/run', 'auth' => true, 'permission' => 'reports.view',
+                        'title' => 'Run report', 'method' => 'GET', 'path' => 'reports/{id}/run', 'auth' => true,
                         'description' => 'Runs a "data" report. Pass each filter as f[KEY]=value (KEY from "Show report"). Empty filters are ignored. Rows hold readable text: a company column shows the company name. A "fill" report cannot be run (422 not_runnable).',
                         'params' => [
                             self::p('id', 'path', 'integer', true, 'Report id.'),
@@ -255,7 +256,7 @@ class ApiDocs
                         'response' => self::ok('Report generated.', ['count' => 1, 'report' => ['id' => 3, 'name' => 'Sites report'],
                             'columns' => [['key' => 'name', 'label' => 'Name'], ['key' => 'company_id', 'label' => 'Company']],
                             'rows' => [['name' => 'Plant 1', 'company_id' => 'Acme Steel']], 'pagination' => self::pagination()]),
-                        'errors' => [$auth401, $perm('reports.view'), $notFound, [422, 'not_runnable', 'The report is a "fill" report'], [422, 'validation_failed', 'A required filter is empty or a value is not allowed']],
+                        'errors' => [$auth401, $notFound, [422, 'not_runnable', 'The report is a "fill" report'], [422, 'validation_failed', 'A required filter is empty or a value is not allowed']],
                     ],
                 ],
             ],
@@ -303,7 +304,7 @@ class ApiDocs
     {
         return [
             [401, 'unauthenticated', 'Missing, wrong or expired token'],
-            [403, 'user_inactive / forbidden', 'Inactive account, or no permission for this module'],
+            [403, 'user_inactive', 'The account is inactive'],
             [404, 'not_found', 'The record or route does not exist'],
             [422, 'validation_failed', 'The input is invalid. errors has a list of messages per field'],
             [429, 'too_many_requests', 'More than 120 requests a minute'],

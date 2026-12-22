@@ -6,7 +6,7 @@ All requests and responses are JSON. Send `Accept: application/json` on every re
 
 ## How it works
 
-- API users are the same people as the panel users (the `users` table). Any active user can use the API, even one with no admin-panel permissions.
+- API users are the same people as the panel users (the `users` table). Any active user who is signed in can use every endpoint: the API has no permissions or roles (those only control the admin panel).
 - `POST /api/login` checks the email and password and returns a **Bearer token**.
 - Send the token on every request: `Authorization: Bearer <token>`.
 - Tokens last 90 days, and are revoked on logout or when the user changes their password on another device.
@@ -39,7 +39,7 @@ Validation errors (422) also carry `errors`, keyed by field: `{ "status": "Error
 | HTTP | Meaning | `code` |
 |---|---|---|
 | 401 | Missing / invalid / expired token, or wrong credentials | `unauthenticated`, `invalid_credentials` |
-| 403 | Inactive account, or no permission | `user_inactive`, `forbidden` |
+| 403 | Inactive account | `user_inactive` |
 | 404 | Not found | `not_found` |
 | 422 | Validation error | `validation_failed` |
 | 429 | Too many attempts / requests | `too_many_attempts`, `too_many_requests` |
@@ -131,7 +131,7 @@ Returns `data.site`.
 
 ## Forms (dynamic)
 
-Forms are built in the admin panel (**Forms**). The user needs the `forms.view` permission; otherwise `403`.
+Forms are built in the admin panel (**Forms**).
 
 ### GET `/forms`
 Active forms: `data.count` and `data.forms` (`id`, `type`, `name`, `description`, `kind`).
@@ -153,12 +153,14 @@ Dropdown `options` are read from the database on **every request**: when a dropd
 
 ### POST `/forms/{id}/submissions`
 Body: `{ "data": { "<key>": value } }`. Dropdowns take the option `value`, multi-select an array of values, checkbox `true`/`false`.
-For a `file` input send the request as `multipart/form-data` and name the part `data[<key>]` (jpg, png, gif, webp, pdf, doc/docx, xls/xlsx, csv, txt, zip; max 10 MB).
+For a `file` input send the request as `multipart/form-data` (jpg, png, gif, webp, pdf, doc/docx, xls/xlsx, csv, txt, zip; max 10 MB each). The field description has `"multiple": false|true`:
+- `multiple: false` → one file, part name `data[<key>]`.
+- `multiple: true` → up to 10 files, repeat the part name `data[<key>][]` once per file (a single file is accepted too). Each file is checked on its own; errors come back as `errors["data.<key>.0"]`, `data.<key>.1`, …
 `201` on success (`data.submission.id`); `422` with `errors["data.<key>"]` when something is missing or not an allowed option.
 
 ## Reports (dynamic)
 
-Needs the `reports.view` permission. A report has a `kind`:
+A report has a `kind`:
 
 - **`fill`**: a report form. The user fills it in and submits it, exactly like a form.
 - **`data`**: a report that lists records. It is run with filters.
@@ -186,7 +188,7 @@ Rows hold display text (a company column shows the company name). Required filte
 
 ## Live location
 
-Admins and users with the *Live locations* permission see these on the **Live locations** page of the web panel (it refreshes every 5 seconds).
+The master admin and roles with the *Live locations* permission see these on the **Live locations** page of the web panel (it refreshes every 5 seconds).
 A user shows as **online** if their last ping is less than 5 minutes old.
 
 ### POST `/location`

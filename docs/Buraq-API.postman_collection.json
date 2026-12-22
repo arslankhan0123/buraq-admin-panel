@@ -467,7 +467,7 @@
                     "submissions"
                   ]
                 },
-                "description": "Send the answers as `data`, keyed by each field `key`. Dropdown values are the option `value`; multi-select takes an array; checkbox takes true/false. 422 lists what is wrong. Body is form-data. Replace the keys with the ones from the Show response. Tick the file row only if the form has a file input.",
+                "description": "Send the answers as `data`, keyed by each field `key`. Dropdown values are the option `value`; multi-select takes an array; checkbox takes true/false. 422 lists what is wrong. Body is form-data. Replace the keys with the ones from the Show response. Tick a file row only if the form has that file input: data[KEY] takes one file, data[KEY][] takes several (when the Show response says \"multiple\": true).",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -486,7 +486,14 @@
                       "type": "file",
                       "src": [],
                       "disabled": true,
-                      "description": "Choose a file and tick this row when the form has a file input."
+                      "description": "Single-file input (multiple: false): choose one file and tick this row."
+                    },
+                    {
+                      "key": "data[photos][]",
+                      "type": "file",
+                      "src": [],
+                      "disabled": true,
+                      "description": "Multiple-files input (multiple: true): in this one row select several files at once (or add more rows with the same key). Tick the row. Use data[KEY][] with the key from the Show response."
                     }
                   ]
                 }
@@ -566,7 +573,7 @@
                     "submissions"
                   ]
                 },
-                "description": "Submits a report form (kind \"fill\"). Same as Submit Form: name every input data[KEY] with the key from Show Report. A data report cannot be submitted. Body is form-data. Replace the keys with the ones from the Show response. Tick the file row only if the form has a file input.",
+                "description": "Submits a report form (kind \"fill\"). Same as Submit Form: name every input data[KEY] with the key from Show Report. A data report cannot be submitted. Body is form-data. Replace the keys with the ones from the Show response. Tick a file row only if the form has that file input: data[KEY] takes one file, data[KEY][] takes several (when the Show response says \"multiple\": true).",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -585,7 +592,14 @@
                       "type": "file",
                       "src": [],
                       "disabled": true,
-                      "description": "Choose a file and tick this row when the form has a file input."
+                      "description": "Single-file input (multiple: false): choose one file and tick this row."
+                    },
+                    {
+                      "key": "data[site_photos][]",
+                      "type": "file",
+                      "src": [],
+                      "disabled": true,
+                      "description": "Multiple-files input (multiple: true): in this one row select several files at once (or add more rows with the same key). Tick the row. Use data[KEY][] with the key from the Show response."
                     }
                   ]
                 }

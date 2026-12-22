@@ -16,11 +16,6 @@ class FormController extends Controller
 {
     public function __construct(protected ReportRunner $runner, protected BuilderController $builder) {}
 
-    protected function allowed(Request $request, string $module): void
-    {
-        abort_unless($request->user()->can("$module.view"), 403, 'You do not have permission to use this.');
-    }
-
     protected function find(string $type, int $id): DynamicForm
     {
         return DynamicForm::where('type', $type)->where('status', 'active')->with('fields')->findOrFail($id);
@@ -43,6 +38,8 @@ class FormController extends Controller
                 'label' => $f->label,
                 'type' => $f->type,
                 'required' => $f->required,
+                // file inputs only: true = the app may send several files in data[KEY][]
+                'multiple' => $f->isMultiFile(),
                 'placeholder' => $f->placeholder,
                 'help' => $f->help,
                 // Read from the database on every call, so new records appear straight away.
@@ -58,7 +55,6 @@ class FormController extends Controller
     /** GET /api/forms */
     public function forms(Request $request): JsonResponse
     {
-        $this->allowed($request, 'forms');
 
         return ApiResponse::list('Forms fetched.', 'forms', DynamicForm::where('type', 'form')->where('status', 'active')->orderBy('name')->get()
             ->map(fn ($f) => $this->describe($f, false)));
@@ -67,7 +63,6 @@ class FormController extends Controller
     /** GET /api/forms/{id}: the form with its inputs and current dropdown options. */
     public function showForm(Request $request, int $id): JsonResponse
     {
-        $this->allowed($request, 'forms');
 
         return ApiResponse::success('Form fetched.', ['form' => $this->describe($this->find('form', $id))]);
     }
@@ -86,7 +81,6 @@ class FormController extends Controller
 
     protected function store(Request $request, string $type, int $id): JsonResponse
     {
-        $this->allowed($request, $type === 'form' ? 'forms' : 'reports');
         $form = $this->find($type, $id);
 
         if ($form->isData()) {
@@ -102,7 +96,6 @@ class FormController extends Controller
     /** GET /api/reports */
     public function reports(Request $request): JsonResponse
     {
-        $this->allowed($request, 'reports');
 
         return ApiResponse::list('Reports fetched.', 'reports', DynamicForm::where('type', 'report')->where('status', 'active')->orderBy('name')->get()
             ->map(fn ($f) => $this->describe($f, false)));
@@ -111,7 +104,6 @@ class FormController extends Controller
     /** GET /api/reports/{id}: the report with its filters and current dropdown options. */
     public function showReport(Request $request, int $id): JsonResponse
     {
-        $this->allowed($request, 'reports');
 
         return ApiResponse::success('Report fetched.', ['report' => $this->describe($this->find('report', $id))]);
     }
@@ -119,7 +111,6 @@ class FormController extends Controller
     /** GET /api/reports/{id}/run?f[<key>]=value&per_page= */
     public function run(Request $request, int $id): JsonResponse
     {
-        $this->allowed($request, 'reports');
         $report = $this->find('report', $id);
 
         if (! $report->isData()) {
