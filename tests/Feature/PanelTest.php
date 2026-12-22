@@ -454,4 +454,28 @@ class PanelTest extends TestCase
         $this->assertSame('Staff', $by('s1@x.test')->roleLabel());
         $this->assertTrue(Role::where('slug', 'master_admin')->value('is_system'));
     }
+
+    public function test_maintenance_tab_runs_only_listed_commands_for_permitted_users(): void
+    {
+        $this->seed();
+        $plain = User::factory()->permitted(['companies.view'])->create();
+        $this->actingAs($plain)->get(route('admin.settings.maintenance'))->assertForbidden();
+        $this->post(route('admin.settings.maintenance.run', 'view-clear'))->assertForbidden();
+
+        $allowed = User::factory()->permitted(['settings.maintenance'])->create();
+        $this->actingAs($allowed)->get(route('admin.settings.maintenance'))->assertOk()->assertSee('Clear everything')->assertSee('Run migrations');
+
+        $this->post(route('admin.settings.maintenance.run', 'view-clear'))->assertRedirect(route('admin.settings.maintenance'))
+            ->assertSessionHas('command_result.ok', true);
+        $this->get(route('admin.settings.maintenance'))->assertSee('php artisan view:clear');
+        $this->post(route('admin.settings.maintenance.run', 'migrate-status'))->assertSessionHas('command_result.ok', true);
+
+        // anything not on the list is refused, including destructive commands
+        foreach (['migrate:fresh', 'migrate-fresh', 'db:wipe', 'tinker', 'optimize:clear'] as $bad) {
+            $this->post(route('admin.settings.maintenance.run', $bad))->assertNotFound();
+        }
+
+        // the master admin always has it
+        $this->actingAs(User::where('email', 'admin@buraq.test')->first())->get(route('admin.settings.maintenance'))->assertOk();
+    }
 }

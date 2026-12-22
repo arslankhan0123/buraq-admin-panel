@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Mail\SmtpTestMail;
 use App\Models\Setting;
 use App\Support\AppMailer;
+use App\Support\Maintenance;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
@@ -54,6 +56,24 @@ class SettingsController extends Controller
         $user->update(['password' => $data['password']]);
 
         return back()->with('success', 'Password changed.');
+    }
+
+    public function maintenance(): View
+    {
+        return view('admin.settings.maintenance', ['groups' => Maintenance::groups()]);
+    }
+
+    public function runCommand(string $command): RedirectResponse
+    {
+        $item = Maintenance::find($command);
+        abort_if($item === null, 404);
+
+        $result = Maintenance::run($item);
+        Log::info('Maintenance command run from the panel', ['command' => $item['command'], 'user' => Auth::id(), 'ok' => $result['ok']]);
+
+        return redirect()->route('admin.settings.maintenance')->with([
+            'command_result' => ['label' => $item['label'], 'command' => 'php artisan '.$item['command'], 'ok' => $result['ok'], 'output' => $result['output']],
+        ]);
     }
 
     public function smtp(): View
