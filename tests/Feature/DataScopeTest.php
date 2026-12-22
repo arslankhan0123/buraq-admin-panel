@@ -131,4 +131,50 @@ class DataScopeTest extends TestCase
         // master admins are never limited
         $this->assertSame('all', $admin->dataScope('companies'));
     }
+
+    public function test_view_and_fill_are_separate_permissions_and_any_action_adds_view(): void
+    {
+        $this->seed();
+        $this->assertEqualsCanonicalizing(['forms.submissions', 'forms.view'], User::normalizePermissions(['forms.submissions']));
+        $this->assertEqualsCanonicalizing(['reports.fill', 'reports.view'], User::normalizePermissions(['reports.fill']));
+        $this->assertSame(['forms.view'], User::normalizePermissions(['forms.view']));
+
+        $form = DynamicForm::create(['type' => 'form', 'name' => 'Visit', 'status' => 'active']);
+        $form->fields()->create(['key' => 'note', 'label' => 'Note', 'type' => 'text', 'sort_order' => 0]);
+        $s = $form->submissions()->create(['user_id' => User::factory()->create()->id, 'data' => ['note' => 'hello answer']]);
+
+        // can see the list and the answers, but not fill
+        $reader = $this->staff(['forms.view', 'forms.submissions']);
+        $this->actingAs($reader)->get(route('admin.forms.index'))->assertOk()->assertSee('Visit')->assertSee('Answers')->assertDontSee('Fill in');
+        $this->get(route('admin.forms.submissions', $form))->assertOk()->assertSee('hello answer')->assertDontSee('New answer');
+        $this->get(route('admin.forms.submissions.show', [$form, $s]))->assertOk();
+        $this->get(route('admin.forms.show', $form))->assertForbidden();
+        $this->post(route('admin.forms.submit', $form), ['data' => ['note' => 'x']])->assertForbidden();
+
+        // can fill, cannot read the answers
+        $filler = $this->staff(['forms.view', 'forms.fill']);
+        $this->actingAs($filler)->get(route('admin.forms.index'))->assertSee('Fill in')->assertDontSee('>Answers<', false);
+        $this->get(route('admin.forms.show', $form))->assertOk();
+        $this->post(route('admin.forms.submit', $form), ['data' => ['note' => 'filled']])->assertSessionHasNoErrors();
+        $this->get(route('admin.forms.submissions', $form))->assertForbidden();
+
+        // only the list
+        $viewer = $this->staff(['forms.view']);
+        $this->actingAs($viewer)->get(route('admin.forms.index'))->assertOk()->assertDontSee('Fill in');
+        $this->get(route('admin.forms.show', $form))->assertForbidden();
+
+        $nobody = $this->staff(['companies.view']);
+        $this->actingAs($nobody)->get(route('admin.forms.index'))->assertForbidden();
+
+        $adminUser = User::where('email', 'admin@buraq.test')->firstOrFail();
+        $this->actingAs($adminUser)->get(route('admin.forms.submissions', $form))->assertSee('New answer');
+    }
+
+    public function test_migration_keeps_what_people_could_do_before_the_split(): void
+    {
+        $old = User::factory()->create(['permissions' => ['forms.view', 'reports.submissions', 'sites.view']]);
+        (require database_path('migrations/2026_12_23_000900_split_fill_from_view_permission.php'))->up();
+
+        $this->assertEqualsCanonicalizing(['forms.view', 'forms.fill', 'reports.submissions', 'reports.view', 'sites.view'], $old->fresh()->permissions);
+    }
 }

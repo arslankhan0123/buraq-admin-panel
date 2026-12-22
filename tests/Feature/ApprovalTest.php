@@ -112,7 +112,7 @@ class ApprovalTest extends TestCase
     {
         $this->master();
         $form = $this->shiftForm();
-        $guard = User::factory()->permitted(['forms.view'])->create();
+        $guard = User::factory()->permitted(['forms.view', 'forms.fill'])->create();
         $admin = User::factory()->permitted(['forms.submissions'])->create();
         $own = $this->pending($form, $admin);
         $url = route('admin.forms.submissions.review', [$form, $own]);

@@ -29,5 +29,6 @@ class AppServiceProvider extends ServiceProvider
         foreach (User::allPermissions() as $key) {
             Gate::define($key, fn (User $user) => $user->hasPermission($key));
         }
+
     }
 }

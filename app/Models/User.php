@@ -36,8 +36,8 @@ class User extends Authenticatable
         'companies' => ['label' => 'Companies', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
         'sites' => ['label' => 'Sites', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
         'locations' => ['label' => 'Live locations', 'actions' => ['view' => 'View']],
-        'forms' => ['label' => 'Forms', 'actions' => ['view' => 'View & fill', 'submissions' => 'See submissions', 'create' => 'Build', 'edit' => 'Edit', 'delete' => 'Delete']],
-        'reports' => ['label' => 'Reports', 'actions' => ['view' => 'View, fill & run', 'submissions' => 'See submissions', 'create' => 'Build', 'edit' => 'Edit', 'delete' => 'Delete']],
+        'forms' => ['label' => 'Forms', 'actions' => ['view' => 'View', 'fill' => 'Fill in', 'submissions' => 'See submissions', 'create' => 'Build', 'edit' => 'Edit', 'delete' => 'Delete']],
+        'reports' => ['label' => 'Reports', 'actions' => ['view' => 'View', 'fill' => 'Fill & run', 'submissions' => 'See submissions', 'create' => 'Build', 'edit' => 'Edit', 'delete' => 'Delete']],
         'roles' => ['label' => 'Roles', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
         'settings' => ['label' => 'Settings', 'actions' => ['smtp' => 'Email (SMTP)', 'maintenance' => 'Maintenance commands']],
     ];

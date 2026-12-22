@@ -61,7 +61,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
             $r(Route::put('{dynamic}', [$c, 'update']))->middleware("can:$module.edit")->whereNumber('dynamic')->name('update');
             $r(Route::delete('{dynamic}', [$c, 'destroy']))->middleware("can:$module.delete")->whereNumber('dynamic')->name('destroy');
 
-            $r(Route::post('{dynamic}/submit', [$c, 'submit']))->middleware("can:$module.view")->whereNumber('dynamic')->name('submit');
+            $r(Route::post('{dynamic}/submit', [$c, 'submit']))->middleware("can:$module.fill")->whereNumber('dynamic')->name('submit');
             Route::middleware("can:$module.submissions")->group(function () use ($c, $r) {
                 $r(Route::get('{dynamic}/submissions', [$c, 'submissions']))->whereNumber('dynamic')->name('submissions');
                 $r(Route::get('{dynamic}/submissions/export', [$c, 'exportSubmissions']))->whereNumber('dynamic')->name('submissions.export');
@@ -72,10 +72,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
             });
 
             if ($type === 'report') {
-                $r(Route::get('{dynamic}/export', [$c, 'export']))->middleware('can:reports.view')->whereNumber('dynamic')->name('export');
+                $r(Route::get('{dynamic}/export', [$c, 'export']))->middleware('can:reports.fill')->whereNumber('dynamic')->name('export');
             }
 
-            $r(Route::get('{dynamic}', [$c, 'show']))->middleware("can:$module.view")->whereNumber('dynamic')->name('show');
+            $r(Route::get('{dynamic}', [$c, 'show']))->middleware("can:$module.fill")->whereNumber('dynamic')->name('show');
         });
     }
 

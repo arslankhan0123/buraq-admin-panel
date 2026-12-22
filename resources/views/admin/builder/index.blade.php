@@ -44,10 +44,10 @@
                             @if ($isReport)<span class="badge badge-violet no-dot">Report form</span> @endif{{ $item->fields_count }} {{ \Illuminate\Support\Str::plural('input', $item->fields_count) }}
                         @endif
                     </td>
-                    <td>@if ($data)<span class="dim">—</span>@else<span class="badge badge-info no-dot">{{ $item->submissions_count }}</span>@if ($item->needs_approval && $item->pending_count) <a href="{{ route('admin.'.$module.'.'.(auth()->user()->can($module.'.submissions') ? 'submissions' : 'show'), auth()->user()->can($module.'.submissions') ? [$item, 'status' => 'pending'] : $item) }}" class="badge badge-warning">{{ $item->pending_count }} pending</a>@endif @endif</td>
+                    <td>@if ($data)<span class="dim">—</span>@else<span class="badge badge-info no-dot">{{ $item->submissions_count }}</span>@if ($item->needs_approval && $item->pending_count) @can($module.'.submissions')<a href="{{ route('admin.'.$module.'.submissions', [$item, 'status' => 'pending']) }}" class="badge badge-warning">{{ $item->pending_count }} pending</a>@else<span class="badge badge-warning">{{ $item->pending_count }} pending</span>@endcan @endif @endif</td>
                     <td><span class="badge {{ $item->isActive() ? 'badge-success' : 'badge-muted' }}">{{ ucfirst($item->status) }}</span></td>
                     <td><div class="actions">
-                        <a href="{{ route('admin.'.$module.'.show', $item) }}" class="btn btn-sm">{{ $data ? 'Run' : 'Fill in' }}</a>
+                        @can($module.'.fill')<a href="{{ route('admin.'.$module.'.show', $item) }}" class="btn btn-sm">{{ $data ? 'Run' : 'Fill in' }}</a>@endcan
                         @if (! $data)
                             @can($module.'.submissions')<a href="{{ route('admin.'.$module.'.submissions', $item) }}" class="btn btn-sm" title="Submissions">Answers</a>@endcan
                         @endif
