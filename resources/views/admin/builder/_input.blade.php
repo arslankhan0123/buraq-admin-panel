@@ -1,7 +1,8 @@
 {{-- One input of a form, or one filter of a report. Expects $field, $name (input name) and $value. --}}
 @php
     $id = 'in_'.$field->key;
-    $err = $errors->first(str_replace(['[', ']'], ['.', ''], $name));
+    $errKey = str_replace(['[', ']'], ['.', ''], $name);
+    $err = $errors->first($errKey) ?: $errors->first($errKey.'.*');
 @endphp
 <div class="field {{ $field->type === 'textarea' ? 'span-2' : '' }}">
     @if ($field->type === 'checkbox')
@@ -35,8 +36,8 @@
                 <span class="hint">Hold Ctrl (or ⌘) to pick more than one.</span>
                 @break
             @case('file')
-                <input id="{{ $id }}" name="{{ $name }}" type="file" class="input" accept=".{{ str_replace(',', ',.', \App\Models\DynamicField::FILE_TYPES) }}">
-                <span class="hint">Max {{ \App\Models\DynamicField::FILE_MAX_KB / 1024 }} MB. jpg, png, pdf, doc, xls, csv, txt, zip.</span>
+                <input id="{{ $id }}" name="{{ $name }}{{ $field->multiple ? '[]' : '' }}" type="file" class="input" @if ($field->multiple) multiple @endif accept=".{{ str_replace(',', ',.', \App\Models\DynamicField::FILE_TYPES) }}">
+                <span class="hint">@if ($field->multiple)You can select up to {{ \App\Models\DynamicField::FILE_MAX_FILES }} files at once. @endif Max {{ \App\Models\DynamicField::FILE_MAX_KB / 1024 }} MB each. jpg, png, pdf, doc, xls, csv, txt, zip.</span>
                 @break
             @default
                 <input id="{{ $id }}" name="{{ $name }}" type="{{ $field->type === 'email' ? 'email' : $field->type }}" class="input"

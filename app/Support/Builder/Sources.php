@@ -4,6 +4,7 @@ namespace App\Support\Builder;
 
 use App\Models\Company;
 use App\Models\Site;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -51,7 +52,7 @@ class Sources
                     'name' => ['label' => 'Name', 'type' => 'text'],
                     'email' => ['label' => 'Email', 'type' => 'text'],
                     'phone' => ['label' => 'Phone', 'type' => 'text'],
-                    'role' => ['label' => 'Role', 'type' => 'enum', 'options' => User::ROLES],
+                    'role' => ['label' => 'Role', 'type' => 'enum', 'options' => Role::options()],
                     'status' => ['label' => 'Status', 'type' => 'enum', 'options' => $status],
                     'last_login_at' => ['label' => 'Last login', 'type' => 'datetime'],
                     'created_at' => ['label' => 'Created', 'type' => 'datetime'],

@@ -16,8 +16,8 @@ Route::middleware('signed.out')->group(function () {
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
 /*
-| The panel. Admins can do everything; other users only what was granted to
-| them (Users → permissions tab). Each route below names the permission it needs.
+| The panel. The master admin can do everything; other users only what their role
+| allows (Roles). Each route below names the permission it needs.
 */
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(function () {
     Route::get('/', [Admin\DashboardController::class, 'index'])->name('dashboard');
@@ -27,6 +27,12 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
     Route::resource('users', Admin\UserController::class)->only(['create', 'store'])->middleware('can:users.create');
     Route::resource('users', Admin\UserController::class)->only(['edit', 'update'])->middleware('can:users.edit');
     Route::resource('users', Admin\UserController::class)->only('destroy')->middleware('can:users.delete');
+
+    // Roles (named sets of permissions that users are given)
+    Route::resource('roles', Admin\RoleController::class)->only('index')->middleware('can:roles.view');
+    Route::resource('roles', Admin\RoleController::class)->only(['create', 'store'])->middleware('can:roles.create');
+    Route::resource('roles', Admin\RoleController::class)->only(['edit', 'update'])->middleware('can:roles.edit');
+    Route::resource('roles', Admin\RoleController::class)->only('destroy')->middleware('can:roles.delete');
 
     // Companies (create/edit/delete are registered before the {company} show route)
     Route::resource('companies', Admin\CompanyController::class)->only('index')->middleware('can:companies.view');

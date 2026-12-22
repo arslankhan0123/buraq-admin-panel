@@ -200,8 +200,8 @@ class MobileApiTest extends TestCase
     public function test_live_locations_page_needs_the_locations_permission(): void
     {
         $this->makeUser('app-only@buraq.test', 'staff');                       // no panel permissions at all
-        User::factory()->create(['email' => 'viewer@buraq.test', 'role' => 'staff', 'password' => 'user-pass-123', 'permissions' => ['companies.view']]);
-        User::factory()->create(['email' => 'manager@buraq.test', 'role' => 'manager', 'password' => 'user-pass-123', 'permissions' => ['locations.view']]);
+        User::factory()->permitted(['companies.view'])->create(['email' => 'viewer@buraq.test', 'password' => 'user-pass-123']);
+        User::factory()->permitted(['locations.view'])->create(['email' => 'manager@buraq.test', 'password' => 'user-pass-123']);
 
         // can use the mobile API, but never the panel
         $this->postJson('/api/login', ['email' => 'app-only@buraq.test', 'password' => 'user-pass-123'])->assertOk();

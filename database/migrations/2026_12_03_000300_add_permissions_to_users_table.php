@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +14,12 @@ return new class extends Migration
         });
 
         // Existing managers and staff keep what their role used to allow.
-        foreach (User::ROLE_PRESETS as $role => $keys) {
+        $presets = [
+            'manager' => ['companies.view', 'companies.create', 'companies.edit', 'companies.delete', 'sites.view', 'sites.create', 'sites.edit', 'sites.delete', 'locations.view', 'forms.view', 'forms.submissions', 'reports.view', 'reports.submissions'],
+            'staff' => ['companies.view', 'sites.view', 'forms.view', 'reports.view'],
+        ];
+
+        foreach ($presets as $role => $keys) {
             DB::table('users')->where('role', $role)->update(['permissions' => json_encode($keys)]);
         }
     }

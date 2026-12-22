@@ -119,7 +119,7 @@
         <div class="card"><div class="card-body" style="display:grid;gap:12px">
             <div class="docs-base"><strong>Base URL</strong> <code id="base">{{ $baseUrl }}</code> <button class="copy" style="position:static" data-copy="#base">Copy</button></div>
             <div>Send <code>Accept: application/json</code> on every request. Sign in with <a href="#e-0-0">Login</a>, then send the token as <code>Authorization: Bearer YOUR_TOKEN</code>. Tokens last 90 days.</div>
-            <div>Any active user can use the API. Forms and Reports also need the matching permission, given in the admin panel under Users → Permissions.</div>
+            <div>Any active user who is signed in can use every endpoint. The API has no permissions or roles.</div>
             <div>Send files with <code>multipart/form-data</code>; everything else as JSON. Date and time values use ISO 8601.</div>
         </div></div>
 
@@ -160,7 +160,6 @@
                     <code>/api/{{ $e['path'] }}</code>
                     <strong style="margin-left:auto">{{ $e['title'] }}</strong>
                     @if ($e['auth'])<span class="badge badge-violet no-dot">Bearer token</span>@else<span class="badge badge-muted no-dot">Public</span>@endif
-                    @if (! empty($e['permission']))<span class="badge badge-warning no-dot">needs {{ $e['permission'] }}</span>@endif
                 </div>
                 <div class="ep-body">
                     <p style="margin:0">{{ $e['description'] }}</p>

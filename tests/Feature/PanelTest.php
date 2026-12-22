@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Mail\UserCredentialsMail;
 use App\Models\Company;
+use App\Models\Role;
 use App\Models\Setting;
 use App\Models\Site;
 use App\Models\User;
@@ -22,6 +23,12 @@ class PanelTest extends TestCase
         return User::where('email', 'admin@buraq.test')->firstOrFail();
     }
 
+    /** A role made by hand, like one created on the Roles page. */
+    protected function makeRole(string $slug, array $permissions = []): Role
+    {
+        return Role::create(['slug' => $slug, 'name' => ucfirst($slug)]);
+    }
+
     protected function loginAs(string $email, string $password): \Illuminate\Testing\TestResponse
     {
         return $this->post(route('login.attempt'), ['email' => $email, 'password' => $password]);
@@ -33,6 +40,8 @@ class PanelTest extends TestCase
 
         $this->assertSame('master_admin', $admin->role);
         $this->assertSame(1, User::count());
+        // The master admin is the only role a fresh install has.
+        $this->assertSame(['master_admin'], Role::pluck('slug')->all());
 
         $this->seed(); // idempotent
         $this->assertSame(1, User::count());
@@ -68,7 +77,7 @@ class PanelTest extends TestCase
     public function test_inactive_user_cannot_sign_in_and_is_signed_out(): void
     {
         $this->admin();
-        $user = User::factory()->create(['email' => 'a@buraq.test', 'password' => 'user-pass-123', 'status' => 'inactive', 'role' => 'admin']);
+        $user = User::factory()->permitted(['companies.view'])->create(['email' => 'a@buraq.test', 'password' => 'user-pass-123', 'status' => 'inactive']);
 
         $this->post(route('login.attempt'), ['email' => 'a@buraq.test', 'password' => 'user-pass-123'])->assertSessionHasErrors('email');
         $this->assertGuest();
@@ -85,6 +94,8 @@ class PanelTest extends TestCase
     public function test_admin_manages_users_and_mail_is_sent(): void
     {
         Mail::fake();
+        $this->makeRole('manager');
+        $this->makeRole('staff');
         $this->loginAs($this->admin()->email, 'Admin@12345');
 
         $this->get(route('admin.users.index'))->assertOk();
@@ -109,9 +120,24 @@ class PanelTest extends TestCase
         $this->assertModelMissing($sara);
     }
 
+    public function test_master_admins_are_not_listed_but_everyone_else_is(): void
+    {
+        $this->makeRole('staff');
+        $master = $this->admin();
+        User::factory()->create(['name' => 'Second Master', 'email' => 'm2@buraq.test', 'role' => 'master_admin']);
+        User::factory()->create(['name' => 'Plain Person', 'email' => 'plain@buraq.test', 'role' => 'staff']);
+        $this->loginAs($master->email, 'Admin@12345');
+
+        $this->get(route('admin.users.index'))->assertOk()
+            ->assertSee('Plain Person')->assertDontSee('Second Master')->assertDontSee('m2@buraq.test')->assertDontSee($master->email);
+        $this->get(route('admin.users.index', ['role' => 'master_admin']))->assertOk()->assertDontSee('Second Master');
+        $this->get(route('admin.dashboard'))->assertOk()->assertSee('Plain Person')->assertDontSee('Second Master');
+    }
+
     public function test_the_last_active_admin_and_own_account_are_protected(): void
     {
         $admin = $this->admin();
+        $this->makeRole('staff');
         $this->loginAs($admin->email, 'Admin@12345');
 
         $this->delete(route('admin.users.destroy', $admin))->assertSessionHas('error');
@@ -125,9 +151,8 @@ class PanelTest extends TestCase
     public function test_each_user_only_gets_the_permissions_they_were_given(): void
     {
         $this->admin();
-        User::factory()->create(['email' => 'm@buraq.test', 'role' => 'manager', 'password' => 'user-pass-123',
-            'permissions' => ['companies.view', 'companies.create', 'companies.edit', 'sites.view']]);
-        User::factory()->create(['email' => 's@buraq.test', 'role' => 'staff', 'password' => 'user-pass-123', 'permissions' => ['companies.view']]);
+        User::factory()->permitted(['companies.view', 'companies.create', 'companies.edit', 'sites.view'])->create(['email' => 'm@buraq.test', 'password' => 'user-pass-123']);
+        User::factory()->permitted(['companies.view'])->create(['email' => 's@buraq.test', 'password' => 'user-pass-123']);
 
         $this->loginAs('m@buraq.test', 'user-pass-123');
         $this->get(route('admin.dashboard'))->assertOk();
@@ -157,12 +182,12 @@ class PanelTest extends TestCase
     public function test_users_without_permissions_cannot_use_the_panel_and_revoking_logs_them_out(): void
     {
         $this->admin();
-        $user = User::factory()->create(['email' => 'x@buraq.test', 'role' => 'staff', 'password' => 'user-pass-123', 'permissions' => ['companies.view']]);
-
+        $user = User::factory()->permitted(['companies.view'])->create(['email' => 'x@buraq.test', 'password' => 'user-pass-123']);
+        
         $this->loginAs('x@buraq.test', 'user-pass-123');
         $this->get(route('admin.companies.index'))->assertOk();
 
-        $user->update(['permissions' => []]);
+        $user->update(['permissions' => []]); // everything is taken away
         $this->app['auth']->forgetGuards();
         $this->get(route('admin.companies.index'))->assertRedirect(route('login'));
 
@@ -170,47 +195,94 @@ class PanelTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_admin_sets_permissions_from_the_user_form(): void
+    public function test_roles_are_labels_and_permissions_are_set_per_user(): void
     {
         Mail::fake();
         $this->loginAs($this->admin()->email, 'Admin@12345');
 
-        $this->get(route('admin.users.create'))->assertOk()->assertSee('Permissions');
+        $this->get(route('admin.roles.index'))->assertOk()->assertSee('Master admin')->assertSee('System');
+        $this->get(route('admin.roles.create'))->assertOk()->assertDontSee('name="permissions[]"', false);
+
+        $this->post(route('admin.roles.store'), ['name' => 'Site Supervisor', 'description' => 'Field team'])
+            ->assertRedirect(route('admin.roles.index'))->assertSessionHasNoErrors();
+        $this->post(route('admin.roles.store'), ['name' => 'Site Supervisor'])->assertSessionHasErrors('name'); // names are unique
+        $role = Role::where('name', 'Site Supervisor')->firstOrFail();
+        $this->assertSame('site_supervisor', $role->slug);
+        $this->assertFalse($role->is_system);
+
+        // The user form has the role as a label and the permission boxes for this one user.
+        $this->get(route('admin.users.create'))->assertOk()->assertSee('Site Supervisor')->assertSee('name="permissions[]"', false);
         $this->post(route('admin.users.store'), [
-            'name' => 'Sara', 'email' => 'sara@buraq.test', 'role' => 'manager', 'status' => 'active',
+            'name' => 'Sara', 'email' => 'sara@buraq.test', 'role' => 'site_supervisor', 'status' => 'active', 'password' => 'user-pass-123',
             'permissions' => ['sites.edit', 'bogus.key', 'locations.view'], // sites.edit pulls in sites.view; unknown keys dropped
         ])->assertSessionHasNoErrors();
+        $this->post(route('admin.users.store'), [
+            'name' => 'Omar', 'email' => 'omar@buraq.test', 'role' => 'site_supervisor', 'status' => 'active', 'password' => 'user-pass-123',
+            'permissions' => ['companies.view'],
+        ])->assertSessionHasNoErrors();
 
+        // Two users with the same role can have different permissions.
         $sara = User::where('email', 'sara@buraq.test')->firstOrFail();
+        $omar = User::where('email', 'omar@buraq.test')->firstOrFail();
+        $this->assertSame('Site Supervisor', $sara->roleLabel());
         $this->assertEqualsCanonicalizing(['sites.edit', 'sites.view', 'locations.view'], $sara->permissions);
+        $this->assertSame(['companies.view'], $omar->permissions);
+        $this->assertTrue($sara->hasPermission('sites.edit'));
+        $this->assertFalse($omar->hasPermission('sites.edit'));
         $this->get(route('admin.users.edit', $sara))->assertOk()->assertSee('sites.edit');
 
-        $this->put(route('admin.users.update', $sara), ['name' => 'Sara', 'email' => 'sara@buraq.test', 'role' => 'admin', 'status' => 'active'])
-            ->assertSessionHasNoErrors();
+        // Renaming the role keeps the users on it (the slug never changes).
+        $this->put(route('admin.roles.update', $role), ['name' => 'Supervisor'])->assertSessionHasNoErrors();
+        $this->assertSame('site_supervisor', $role->fresh()->slug);
+        $this->assertSame('Supervisor', $sara->fresh()->roleLabel());
+        $this->assertTrue($sara->fresh()->hasPermission('sites.edit'));
+
+        // A role in use cannot be deleted; an unused one can.
+        $this->delete(route('admin.roles.destroy', $role))->assertSessionHas('error');
+        $this->assertModelExists($role);
+        $sara->update(['role' => 'master_admin', 'permissions' => null]);
+        $omar->update(['role' => 'master_admin', 'permissions' => null]);
+        $this->delete(route('admin.roles.destroy', $role))->assertSessionHas('success');
+        $this->assertModelMissing($role);
+
+        // A master admin needs no permissions: none are stored for that role.
+        $this->put(route('admin.users.update', $sara), ['name' => 'Sara', 'email' => 'sara@buraq.test', 'role' => 'master_admin', 'status' => 'active', 'permissions' => ['sites.view']])->assertSessionHasNoErrors();
         $this->assertNull($sara->fresh()->permissions);
-        $this->assertTrue($sara->fresh()->hasPermission('users.delete'));
+
+        // Nobody can edit or delete the master admin role, and it is the only one that exists by default.
+        $master = Role::where('slug', 'master_admin')->firstOrFail();
+        $this->get(route('admin.roles.edit', $master))->assertForbidden();
+        $this->put(route('admin.roles.update', $master), ['name' => 'Hacked'])->assertForbidden();
+        $this->delete(route('admin.roles.destroy', $master))->assertForbidden();
+        $this->assertSame(['master_admin'], Role::pluck('slug')->all());
     }
 
-    public function test_a_non_admin_cannot_escalate_privileges(): void
+    public function test_a_non_master_cannot_escalate_privileges(): void
     {
         Mail::fake();
         $this->admin();
-        $manager = User::factory()->create(['email' => 'm@buraq.test', 'role' => 'manager', 'password' => 'user-pass-123',
-            'permissions' => ['users.view', 'users.create', 'users.edit', 'users.delete', 'companies.view']]);
+        $this->makeRole('small');
+        $manager = User::factory()->permitted(['users.view', 'users.create', 'users.edit', 'users.delete', 'roles.view', 'roles.create', 'companies.view'])
+            ->create(['email' => 'm@buraq.test', 'password' => 'user-pass-123']);
+        $stronger = User::factory()->permitted(['companies.view', 'settings.smtp'])->create(['email' => 'big@buraq.test']);
 
         $this->loginAs('m@buraq.test', 'user-pass-123');
 
-        // cannot create an admin, nor hand out permissions they do not hold
-        $this->post(route('admin.users.store'), ['name' => 'Evil', 'email' => 'e@buraq.test', 'role' => 'admin', 'status' => 'active'])
-            ->assertSessionHasErrors('role');
-        $this->post(route('admin.users.store'), ['name' => 'Ok', 'email' => 'ok@buraq.test', 'role' => 'staff', 'status' => 'active',
+        // The master admin role is not on offer, and cannot be handed out anyway.
+        $this->get(route('admin.users.create'))->assertOk()->assertSee('Small')->assertDontSee('Master admin');
+        $this->post(route('admin.users.store'), ['name' => 'Evil', 'email' => 'e@buraq.test', 'role' => 'master_admin', 'status' => 'active'])->assertSessionHasErrors('role');
+
+        // They can only hand out permissions they hold themselves.
+        $this->post(route('admin.users.store'), ['name' => 'Ok', 'email' => 'ok@buraq.test', 'role' => 'small', 'status' => 'active',
             'permissions' => ['companies.view', 'settings.smtp', 'sites.delete']])->assertSessionHasNoErrors();
         $this->assertSame(['companies.view'], User::where('email', 'ok@buraq.test')->firstOrFail()->permissions);
 
-        // cannot edit or delete the admin
+        // cannot touch a user who can do more than they can, nor the master admin
+        $this->get(route('admin.users.edit', $stronger))->assertForbidden();
+        $this->delete(route('admin.users.destroy', $stronger))->assertForbidden();
         $admin = User::where('email', 'admin@buraq.test')->firstOrFail();
         $this->get(route('admin.users.edit', $admin))->assertForbidden();
-        $this->put(route('admin.users.update', $admin), ['name' => 'x', 'email' => 'admin@buraq.test', 'role' => 'staff', 'status' => 'inactive'])->assertForbidden();
+        $this->put(route('admin.users.update', $admin), ['name' => 'x', 'email' => 'admin@buraq.test', 'role' => 'small', 'status' => 'inactive'])->assertForbidden();
         $this->delete(route('admin.users.destroy', $admin))->assertForbidden();
         $this->assertSame('master_admin', $admin->fresh()->role);
     }
@@ -275,7 +347,7 @@ class PanelTest extends TestCase
         $this->get('/no-such-page')->assertNotFound()->assertSee('Page not found')->assertSee('css/buraq.css', false);
 
         $this->admin();
-        User::factory()->create(['email' => 's@buraq.test', 'role' => 'staff', 'password' => 'user-pass-123', 'permissions' => ['companies.view']]);
+        User::factory()->permitted(['companies.view'])->create(['email' => 's@buraq.test', 'password' => 'user-pass-123']);
         $this->loginAs('s@buraq.test', 'user-pass-123');
         $this->get(route('admin.users.index'))->assertForbidden()->assertSee('Access denied')->assertSee('Back to dashboard');
 
@@ -287,57 +359,53 @@ class PanelTest extends TestCase
     {
         $master = $this->admin();
         $this->assertTrue($master->isMasterAdmin());
-        $this->assertTrue($master->isAdmin());
         $this->assertTrue($master->hasPanelAccess());
         $this->assertSame('Master admin', $master->roleLabel());
+        $this->assertEqualsCanonicalizing(User::allPermissions(), $master->permissionKeys());
 
         $this->loginAs($master->email, env('MASTER_ADMIN_PASSWORD', 'Admin@12345'))->assertRedirect(route('admin.dashboard'));
-        foreach (['admin.users.index', 'admin.companies.index', 'admin.forms.index', 'admin.reports.index', 'admin.settings.smtp'] as $r) {
+        foreach (['admin.users.index', 'admin.roles.index', 'admin.companies.index', 'admin.forms.index', 'admin.reports.index', 'admin.settings.smtp'] as $r) {
             $this->get(route($r))->assertOk();
         }
     }
 
-    public function test_only_a_master_admin_can_manage_master_admin_accounts(): void
+    public function test_only_a_master_admin_can_create_master_admin_accounts(): void
     {
         Mail::fake();
         $master = $this->admin();
-        $admin = User::factory()->create(['email' => 'adm@buraq.test', 'role' => 'admin', 'password' => 'user-pass-123']);
+        // A user whose role allows every permission still is not a master admin.
+        $almost = User::factory()->permitted(User::allPermissions(), 'Almost')->create(['email' => 'adm@buraq.test', 'password' => 'user-pass-123']);
 
-        // A plain admin has full access but cannot see or touch the master role.
         $this->loginAs('adm@buraq.test', 'user-pass-123')->assertRedirect(route('admin.dashboard'));
-        $this->get(route('admin.users.index'))->assertOk();
         $this->get(route('admin.users.create'))->assertOk()->assertDontSee('value="master_admin"', false);
         $this->post(route('admin.users.store'), ['name' => 'Boss', 'email' => 'boss@buraq.test', 'role' => 'master_admin', 'status' => 'active'])->assertSessionHasErrors('role');
         $this->get(route('admin.users.edit', $master))->assertForbidden();
-        $this->put(route('admin.users.update', $master), ['name' => 'x', 'email' => $master->email, 'role' => 'admin', 'status' => 'inactive'])->assertForbidden();
+        $this->put(route('admin.users.update', $master), ['name' => 'x', 'email' => $master->email, 'role' => $almost->role, 'status' => 'inactive'])->assertForbidden();
         $this->delete(route('admin.users.destroy', $master))->assertForbidden();
         $this->assertSame('master_admin', $master->fresh()->role);
 
-        // ...but can still create other admins.
-        $this->post(route('admin.users.store'), ['name' => 'Second', 'email' => 'second@buraq.test', 'role' => 'admin', 'status' => 'active'])->assertSessionHasNoErrors();
-
-        // A master admin can create another master admin and manage admins.
+        // A master admin can create another master admin and manage everyone else.
         $this->post(route('logout'));
         $this->loginAs($master->email, env('MASTER_ADMIN_PASSWORD', 'Admin@12345'));
         $this->get(route('admin.users.create'))->assertSee('value="master_admin"', false);
         $this->post(route('admin.users.store'), ['name' => 'Boss', 'email' => 'boss@buraq.test', 'role' => 'master_admin', 'status' => 'active'])->assertSessionHasNoErrors();
-        $this->assertNull(User::where('email', 'boss@buraq.test')->firstOrFail()->permissions);
-        $this->get(route('admin.users.edit', $admin))->assertOk();
+        $this->get(route('admin.users.edit', $almost))->assertOk();
     }
 
     public function test_the_last_active_master_admin_is_protected(): void
     {
         $master = $this->admin();
-        $other = User::factory()->create(['email' => 'adm@buraq.test', 'role' => 'admin']);
+        $this->makeRole('admin');
 
         $this->loginAs($master->email, env('MASTER_ADMIN_PASSWORD', 'Admin@12345'));
 
-        // Demoting or deactivating the only master admin is refused, even though another admin exists.
+        // Demoting or deactivating the only master admin is refused.
         $this->put(route('admin.users.update', $master), ['name' => 'Master Admin', 'email' => $master->email, 'role' => 'admin', 'status' => 'active'])->assertSessionHas('error');
+        $this->put(route('admin.users.update', $master), ['name' => 'Master Admin', 'email' => $master->email, 'role' => 'master_admin', 'status' => 'inactive'])->assertSessionHas('error');
         $this->assertSame('master_admin', $master->fresh()->role);
 
         // With a second master admin, the first may be demoted.
-        $second = User::factory()->create(['email' => 'm2@buraq.test', 'role' => 'master_admin']);
+        User::factory()->create(['email' => 'm2@buraq.test', 'role' => 'master_admin']);
         $this->put(route('admin.users.update', $master), ['name' => 'Master Admin', 'email' => $master->email, 'role' => 'admin', 'status' => 'active'])->assertSessionHasNoErrors();
         $this->assertSame('admin', $master->fresh()->role);
     }
@@ -355,5 +423,35 @@ class PanelTest extends TestCase
         // Running it again changes nothing.
         (require database_path('migrations/2026_12_23_000100_promote_first_admin_to_master.php'))->up();
         $this->assertSame('admin', $second->fresh()->role);
+    }
+
+    public function test_migrations_keep_the_access_of_existing_users_and_leave_permissions_on_the_user(): void
+    {
+        // Put the database back into the state of an install from before roles existed.
+        \Schema::dropIfExists('roles');
+        $now = now();
+        $row = fn ($email, $role, $perms) => ['name' => $email, 'email' => $email, 'password' => 'x', 'role' => $role, 'status' => 'active', 'permissions' => $perms === null ? null : json_encode($perms), 'created_at' => $now, 'updated_at' => $now];
+        \DB::table('users')->insert([
+            $row('m@x.test', 'master_admin', null),
+            $row('a@x.test', 'admin', null),
+            $row('s1@x.test', 'staff', ['companies.view']),
+            $row('s2@x.test', 'staff', ['companies.view']),
+            $row('s3@x.test', 'staff', ['sites.view']),
+        ]);
+
+        (require database_path('migrations/2026_12_23_000300_create_roles_table.php'))->up();
+        (require database_path('migrations/2026_12_23_000400_move_permissions_back_to_users.php'))->up();
+
+        $this->assertTrue(\Schema::hasColumn('users', 'permissions'));
+        $this->assertFalse(\Schema::hasColumn('roles', 'permissions'));
+        $by = fn ($email) => User::where('email', $email)->firstOrFail();
+
+        $this->assertTrue($by('m@x.test')->isMasterAdmin());
+        $this->assertEqualsCanonicalizing(User::allPermissions(), $by('a@x.test')->permissionKeys()); // admin kept everything
+        $this->assertSame(['companies.view'], $by('s1@x.test')->permissionKeys());
+        $this->assertSame(['companies.view'], $by('s2@x.test')->permissionKeys());
+        $this->assertSame(['sites.view'], $by('s3@x.test')->permissionKeys());
+        $this->assertSame('Staff', $by('s1@x.test')->roleLabel());
+        $this->assertTrue(Role::where('slug', 'master_admin')->value('is_system'));
     }
 }

@@ -6,7 +6,7 @@
     $initials = $by ? collect(explode(' ', trim($by->name)))->filter()->take(2)->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->implode('') : '?';
     $answered = $item->fields->filter(function ($f) use ($submission) {
         $v = $submission->data[$f->key] ?? null;
-        return $f->type === 'checkbox' ? true : ! ($v === null || $v === '' || $v === [] || ($f->type === 'file' && empty($v['path'])));
+        return $f->type === 'checkbox' ? true : ! ($v === null || $v === '' || $v === [] || ($f->type === 'file' && ! \App\Models\DynamicField::filesOf($v)));
     })->count();
     $totalFields = $item->fields->count();
     $imageExt = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
@@ -44,7 +44,7 @@
             @foreach ($item->fields as $f)
                 @php
                     $value = $submission->data[$f->key] ?? null;
-                    $blank = $value === null || $value === '' || $value === [] || ($f->type === 'file' && empty($value['path']));
+                    $blank = $value === null || $value === '' || $value === [] || ($f->type === 'file' && ! \App\Models\DynamicField::filesOf($value));
                     $wide = in_array($f->type, ['textarea', 'file', 'multiselect'], true);
                 @endphp
                 <div class="ans-field {{ $wide ? 'wide' : '' }}">
@@ -57,27 +57,32 @@
                         <span class="ans-empty">Not answered</span>
 
                     @elseif ($f->type === 'file')
-                        @php
-                            $fileUrl = route('admin.'.$module.'.submissions.file', [$item, $submission, $f->key]);
-                            $ext = strtolower(pathinfo($value['name'] ?? '', PATHINFO_EXTENSION));
-                            $isImage = in_array($ext, $imageExt, true);
-                        @endphp
-                        <div class="ans-file">
-                            @if ($isImage)
-                                <a class="ans-thumb" href="{{ $fileUrl }}?inline=1" target="_blank" rel="noopener" title="Open full size"><img src="{{ $fileUrl }}?inline=1" alt="{{ $value['name'] }}" loading="lazy"></a>
-                            @endif
-                            <div class="ans-filebar">
-                                <span class="ans-ext">{{ $ext ?: 'file' }}</span>
-                                <div style="min-width:0">
-                                    <div class="ans-filename">{{ $value['name'] }}</div>
-                                    <small class="dim">{{ number_format(($value['size'] ?? 0) / 1024, 1) }} KB</small>
-                                </div>
-                                <div class="btns">
-                                    @if ($isImage || $ext === 'pdf')<a href="{{ $fileUrl }}?inline=1" target="_blank" rel="noopener" class="btn btn-sm"><x-icon name="eye" /> Open</a>@endif
-                                    <a href="{{ $fileUrl }}" class="btn btn-sm"><x-icon name="arrow-right" /> Download</a>
+                        @php $files = \App\Models\DynamicField::filesOf($value); @endphp
+                        @if (count($files) > 1)<div class="dim" style="margin-bottom:8px;font-size:13px">{{ count($files) }} files</div>@endif
+                        @foreach ($files as $n => $file)
+                            @php
+                                $fileUrl = route('admin.'.$module.'.submissions.file', [$item, $submission, $f->key]).($n ? '?i='.$n : '');
+                                $inlineUrl = $fileUrl.($n ? '&' : '?').'inline=1';
+                                $ext = strtolower(pathinfo($file['name'] ?? '', PATHINFO_EXTENSION));
+                                $isImage = in_array($ext, $imageExt, true);
+                            @endphp
+                            <div class="ans-file" @if ($n) style="margin-top:12px" @endif>
+                                @if ($isImage)
+                                    <a class="ans-thumb" href="{{ $inlineUrl }}" target="_blank" rel="noopener" title="Open full size"><img src="{{ $inlineUrl }}" alt="{{ $file['name'] ?? '' }}" loading="lazy"></a>
+                                @endif
+                                <div class="ans-filebar">
+                                    <span class="ans-ext">{{ $ext ?: 'file' }}</span>
+                                    <div style="min-width:0">
+                                        <div class="ans-filename">{{ $file['name'] ?? basename($file['path']) }}</div>
+                                        <small class="dim">{{ number_format(($file['size'] ?? 0) / 1024, 1) }} KB</small>
+                                    </div>
+                                    <div class="btns">
+                                        @if ($isImage || $ext === 'pdf')<a href="{{ $inlineUrl }}" target="_blank" rel="noopener" class="btn btn-sm"><x-icon name="eye" /> Open</a>@endif
+                                        <a href="{{ $fileUrl }}" class="btn btn-sm"><x-icon name="arrow-right" /> Download</a>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                        @endforeach
 
                     @elseif ($f->type === 'multiselect')
                         <div class="ans-pills">

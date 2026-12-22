@@ -20,8 +20,10 @@ class DynamicSubmission extends Model
         // Remove uploaded files together with the answer.
         static::deleted(function (self $s) {
             foreach ((array) $s->data as $value) {
-                if (is_array($value) && isset($value['path']) && str_starts_with($value['path'], 'dynamic/')) {
-                    Storage::delete($value['path']);
+                foreach (DynamicField::filesOf($value) as $file) {
+                    if (str_starts_with($file['path'], 'dynamic/')) {
+                        Storage::delete($file['path']);
+                    }
                 }
             }
         });

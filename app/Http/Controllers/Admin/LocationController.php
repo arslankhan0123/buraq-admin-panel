@@ -48,7 +48,7 @@ class LocationController extends Controller
                 return [
                     'id' => $user->id,
                     'name' => $user->name,
-                    'role' => User::ROLES[$user->role] ?? ucfirst($user->role),
+                    'role' => $user->roleLabel(),
                     'phone' => $user->phone,
                     'location' => $p ? [
                         'latitude' => $p->latitude,

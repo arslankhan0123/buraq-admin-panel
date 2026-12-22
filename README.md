@@ -5,15 +5,15 @@ One company, **one database**. Manage users, companies and sites, follow live lo
 
 ## Roles and permissions
 
-| Role | Access |
-|---|---|
-| `master_admin` (created by the seeder) | Everything, always. The only role that can create, edit or delete other master admins |
-| `admin` | Everything, always (but cannot touch master admin accounts) |
-| `manager` / `staff` | Only what an admin ticks in **Users → Add/Edit user → Permissions** |
+A fresh install has exactly one role, **`master_admin`** (made by the seeder). It can do everything and cannot be edited or deleted. Other roles are only **labels** (Supervisor, Accountant, ...) made under **Roles → Add role**.
 
-Permissions are per module and action: Users, Companies, Sites (view / add / edit / delete), Live locations (view) and Forms and Reports (see below) and Settings (email SMTP). Granting any action also grants *view* of that module. Choosing a role pre-fills a sensible starting set.
+**Permissions are set per user**: open **Users → Add / Edit user**, pick a role and tick what that person may do on the **Permissions** tab. Two users with the same role can have different permissions.
 
-A manager/staff user with **no permissions cannot sign in to the admin panel** — they can still sign in to the mobile app (API). Permissions are checked on every request, so revoking one takes effect immediately. Only admins can create or edit admin accounts, only a master admin can manage master admin accounts, and nobody can grant a permission they do not have themselves.
+Permissions are per module and action: Users, Roles, Companies, Sites (view / add / edit / delete), Live locations (view), Forms and Reports (see below) and Settings (email SMTP). Granting any action also grants *view* of that module.
+
+A user with **no permissions cannot sign in to the admin panel**; they can still sign in to the mobile app. **The mobile API has no permissions**: any active user who is signed in can use every endpoint. Panel permissions are checked on every request, so changing them takes effect immediately. Only a master admin can create or edit master admin accounts, nobody can tick a permission they do not have themselves, and nobody can manage a user who can do more than they can.
+
+(Upgrading an older install: `php artisan migrate` turns the admin / manager / staff setups already in use into role labels and keeps every user's permissions.)
 
 There is **no register route** — an admin (or a user allowed to add users) creates every account; login details are emailed.
 
@@ -26,7 +26,7 @@ There is **no register route** — an admin (or a user allowed to add users) cre
 - **Report form** (*Build report form*): works exactly like a form. You add inputs (with dropdowns that read live from Users, Companies or Sites, file uploads and so on); people fill it in and submit it as a report, in the panel or from the mobile app. Submitted reports are listed under *Answers*, can be opened one by one and downloaded as CSV.
 - **Data report** (*Build data report*): pick what to report on (Users, Companies or Sites), tick the columns and add filters. Opening it shows a table that can be filtered and downloaded as CSV.
 
-Uploaded files (max 10 MB; images, PDF, Office files, csv, txt, zip) are stored privately in `storage/app/private/dynamic/` and can only be downloaded from the Answers page by users with the *See submissions* permission. If uploads fail, raise `upload_max_filesize` and `post_max_size` in `php.ini` (PHP defaults to 2 MB).
+A file input can be set to **single** or **multiple** files (up to 10 per answer); the mobile app sends many files as `data[key][]`. Uploaded files (max 10 MB each; images, PDF, Office files, csv, txt, zip) are stored privately in `storage/app/private/dynamic/` and can only be downloaded from the Answers page by users with the *See submissions* permission. If uploads fail, raise `upload_max_filesize` and `post_max_size` in `php.ini` (PHP defaults to 2 MB).
 
 **Dropdown options** come from either a list you type (`Label` or `value|Label`, one per line) or an **existing module**. Module dropdowns are read from the database every time the form is shown, so a user, company or site added tomorrow appears by itself. Only active records are listed unless you untick *Only active records*; old answers keep showing the record's current name.
 
@@ -34,7 +34,7 @@ To make another module available to dropdowns and reports, add it to `App\Suppor
 
 ## Key features
 
-- **Users** with roles, per-module permissions and active / inactive status; the last active admin and the last active master admin cannot be removed or demoted.
+- **Users** with a role label, their own permissions and active / inactive status, and a **Roles** page for the labels; the last active master admin cannot be removed or demoted.
 - **Companies and sites**, no limits.
 - **Live locations** — users post their position from the mobile app, admins/managers see them on a map (`/admin/locations`).
 - **Forms and reports** you build yourself, with dropdowns that read live from your modules.
@@ -75,7 +75,7 @@ php artisan test                                # feature tests
 ## Where things are
 
 - `app/Http/Controllers/Admin/*` — the panel · `app/Http/Controllers/Api/*` — mobile API
-- `app/Models/` — `User`, `Company`, `Site`, `Setting`, `UserLocation`, `ApiToken`
+- `app/Models/` — `User`, `Role`, `Company`, `Site`, `Setting`, `UserLocation`, `ApiToken`
 - `app/Support/AppMailer.php` — sends mail with the saved SMTP settings
-- Permissions are Gates named `<module>.<action>` (e.g. `companies.edit`) defined from `User::MODULES`; routes use `can:` middleware
+- Permissions are Gates named `<module>.<action>` (e.g. `companies.edit`) defined from `User::MODULES` and read from the user's own `permissions`; routes use `can:` middleware
 - `resources/views/` — Blade views · `public/css/buraq.css` — theme
