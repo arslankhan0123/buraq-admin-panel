@@ -9,6 +9,7 @@ use App\Models\DynamicSubmission;
 use App\Support\Builder\ReportRunner;
 use App\Support\Builder\Sources;
 use Illuminate\Database\Eloquent\Collection;
+use App\Support\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -577,6 +578,39 @@ class BuilderController extends Controller
         });
     }
 
+    /** All visible answers of a form as one PDF (newest first, up to 300). */
+    public function pdfSubmissions(Request $request, DynamicForm $dynamic)
+    {
+        $item = $this->owned($request, $dynamic)->load('fields');
+        $limit = 300;
+        $submissions = $this->visibleSubmissions($item)->with('user:id,name', 'reviewer:id,name')->latest()->limit($limit + 1)->get();
+        $truncated = $submissions->count() > $limit;
+        $submissions = $submissions->take($limit);
+
+        return Pdf::download(
+            $item->name,
+            $submissions->count().' '.Str::plural('answer', $submissions->count()),
+            ['Records' => $submissions->count(), 'Prepared by' => Auth::user()->name, 'Email' => Auth::user()->email],
+            'pdf.answers',
+            compact('item', 'submissions', 'truncated') + ['single' => false, 'metaTitle' => 'Report information'],
+        );
+    }
+
+    public function pdfSubmission(Request $request, DynamicForm $dynamic, DynamicSubmission $submission)
+    {
+        $item = $this->owned($request, $dynamic)->load('fields');
+        $this->guardSubmission($item, $submission);
+        $submission->load('user:id,name', 'reviewer:id,name');
+
+        return Pdf::download(
+            $item->name,
+            'Record ID: #'.$submission->id,
+            ['Submitted at' => $submission->created_at->format('M d, Y, h:i A'), 'Reported by' => $submission->user?->name, 'Email' => $submission->user?->email, 'Status' => $item->needs_approval ? $submission->statusLabel() : null],
+            'pdf.answers',
+            ['item' => $item, 'submissions' => collect([$submission]), 'single' => true, 'metaTitle' => 'Submission information'],
+        );
+    }
+
     public function showSubmission(Request $request, DynamicForm $dynamic, DynamicSubmission $submission): View
     {
         $item = $this->owned($request, $dynamic)->load('fields');
@@ -702,6 +736,40 @@ class BuilderController extends Controller
                 fn ($m) => fputcsv($out, $this->runner->row($m, $columns, $lookups))
             );
         });
+    }
+
+    /** The rows of a data report as a PDF (landscape, up to 1000 rows). */
+    public function pdf(Request $request, DynamicForm $dynamic)
+    {
+        $report = $this->owned($request, $dynamic)->load('fields');
+        abort_unless($report->isData(), 404);
+        $input = (array) $request->query('f', []);
+        $this->runner->validate($report, $input)->validate();
+
+        $columns = $this->runner->columns($report);
+        $lookups = $this->runner->lookups($columns);
+        $limit = 1000;
+        $rows = [];
+        foreach ($this->runner->query($report, $input)->limit($limit + 1)->get() as $m) {
+            $rows[] = $this->runner->row($m, $columns, $lookups);
+        }
+        $truncated = count($rows) > $limit;
+        $rows = array_slice($rows, 0, $limit);
+
+        $filters = $report->fields->map(function ($f) use ($input) {
+            $v = $input[$f->key] ?? null;
+
+            return filled($v) ? $f->label.': '.(is_array($v) ? implode(', ', $v) : $f->display($v)) : null;
+        })->filter()->implode('  ·  ');
+
+        return Pdf::download(
+            $report->name,
+            $report->description ?: null,
+            ['Filters' => $filters ?: 'None', 'Records' => count($rows), 'Prepared by' => Auth::user()->name],
+            'pdf.report',
+            compact('columns', 'rows', 'truncated') + ['metaTitle' => 'Report information'],
+            count($columns) > 5 ? 'landscape' : 'portrait',
+        );
     }
 
     protected function csv(string $name, callable $write): StreamedResponse

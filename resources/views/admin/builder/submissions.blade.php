@@ -11,6 +11,7 @@
     </div>
     <div class="flex items-center gap-3 wrap">
         @can($module.'.fill')<a href="{{ route('admin.'.$module.'.show', $item) }}" class="btn"><x-icon name="plus" /> New answer</a>@endcan
+        <a href="{{ route('admin.'.$module.'.submissions.pdf', $item) }}" class="btn btn-primary"><x-icon name="pdf" /> Download PDF</a>
         <a href="{{ route('admin.'.$module.'.submissions.export', $item) }}" class="btn"><x-icon name="arrow-right" /> Download CSV</a>
     </div>
 </div>

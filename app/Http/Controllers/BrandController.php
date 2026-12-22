@@ -20,7 +20,7 @@ class BrandController extends Controller
 
     protected function file(string $key)
     {
-        $path = CompanyProfile::get($key);
+        $path = CompanyProfile::saved($key);
         abort_unless($path && Storage::exists($path), 404);
 
         return Storage::response($path, null, [

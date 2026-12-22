@@ -69,6 +69,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
             Route::middleware("can:$module.submissions")->group(function () use ($c, $r) {
                 $r(Route::get('{dynamic}/submissions', [$c, 'submissions']))->whereNumber('dynamic')->name('submissions');
                 $r(Route::get('{dynamic}/submissions/export', [$c, 'exportSubmissions']))->whereNumber('dynamic')->name('submissions.export');
+                $r(Route::get('{dynamic}/submissions/pdf', [$c, 'pdfSubmissions']))->whereNumber('dynamic')->name('submissions.pdf');
+                $r(Route::get('{dynamic}/submissions/{submission}/pdf', [$c, 'pdfSubmission']))->whereNumber(['dynamic', 'submission'])->name('submissions.pdf.one');
                 $r(Route::get('{dynamic}/submissions/{submission}', [$c, 'showSubmission']))->whereNumber(['dynamic', 'submission'])->name('submissions.show');
                 $r(Route::get('{dynamic}/submissions/{submission}/files/{key}', [$c, 'downloadFile']))->whereNumber(['dynamic', 'submission'])->name('submissions.file');
                 $r(Route::post('{dynamic}/submissions/{submission}/review', [$c, 'review']))->whereNumber(['dynamic', 'submission'])->name('submissions.review');
@@ -77,6 +79,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
 
             if ($type === 'report') {
                 $r(Route::get('{dynamic}/export', [$c, 'export']))->middleware('can:reports.fill')->whereNumber('dynamic')->name('export');
+                $r(Route::get('{dynamic}/pdf', [$c, 'pdf']))->middleware('can:reports.fill')->whereNumber('dynamic')->name('pdf');
             }
 
             $r(Route::get('{dynamic}', [$c, 'show']))->middleware("can:$module.fill")->whereNumber('dynamic')->name('show');
