@@ -16,7 +16,7 @@ use Illuminate\Notifications\Notifiable;
  * Every person who can sign in: the master admin seeded at install time and the users
  * created from the panel. The role is a label; what a user may do is their own list of permissions.
  */
-#[Fillable(['name', 'email', 'phone', 'role', 'status', 'permissions', 'data_scope', 'created_by', 'password', 'email_verified_at', 'last_login_at'])]
+#[Fillable(['name', 'email', 'phone', 'role', 'status', 'permissions', 'data_scope', 'shift_weeks', 'created_by', 'password', 'email_verified_at', 'last_login_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -37,6 +37,7 @@ class User extends Authenticatable
         'sites' => ['label' => 'Sites', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
         'runsheets' => ['label' => 'Runsheets', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
         'crews' => ['label' => 'Crews', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
+        'shifts' => ['label' => 'Shifts', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
         'locations' => ['label' => 'Live locations', 'actions' => ['view' => 'View']],
         'forms' => ['label' => 'Forms', 'actions' => ['view' => 'View', 'fill' => 'Fill in', 'submissions' => 'See submissions', 'create' => 'Build', 'edit' => 'Edit', 'delete' => 'Delete']],
         'reports' => ['label' => 'Reports', 'actions' => ['view' => 'View', 'fill' => 'Fill & run', 'submissions' => 'See submissions', 'create' => 'Build', 'edit' => 'Edit', 'delete' => 'Delete']],
@@ -56,6 +57,7 @@ class User extends Authenticatable
         'sites' => ['all' => 'All sites', 'own' => 'Only sites I added'],
         'runsheets' => ['all' => 'All runsheets', 'own' => 'Only runsheets I added'],
         'crews' => ['all' => 'All crews', 'own' => 'Only crews I added'],
+        'shifts' => ['all' => 'All shifts', 'own' => 'Only shifts I added'],
         'locations' => ['all' => 'Everyone\'s location', 'own' => 'Only my own location'],
         'forms' => ['all' => 'All answers', 'own' => 'Only answers I submitted'],
         'reports' => ['all' => 'All answers', 'own' => 'Only answers I submitted'],
@@ -102,6 +104,7 @@ class User extends Authenticatable
             'last_login_at' => 'datetime',
             'permissions' => 'array',
             'data_scope' => 'array',
+            'shift_weeks' => 'array',
             'password' => 'hashed',
         ];
     }
@@ -121,6 +124,26 @@ class User extends Authenticatable
     public function isMasterAdmin(): bool
     {
         return $this->role === Role::MASTER;
+    }
+
+    /**
+     * How many weeks before / after the current week this user may manage shifts in.
+     * 0 means not at all, null means no limit. Master admins have no limit.
+     *
+     * @return array{prev: int|null, next: int|null}
+     */
+    public function shiftWeeks(): array
+    {
+        $out = ['prev' => null, 'next' => null];
+        if ($this->isMasterAdmin()) {
+            return $out;
+        }
+        foreach (['prev', 'next'] as $k) {
+            $v = $this->shift_weeks[$k] ?? null;
+            $out[$k] = is_numeric($v) ? max(0, (int) $v) : null;
+        }
+
+        return $out;
     }
 
     /** "all" (default) or "own": whose data this user sees in a module. Master admins always see all. */

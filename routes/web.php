@@ -69,6 +69,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
     Route::resource('runsheets', Admin\RunsheetController::class)->only('show')->middleware('can:runsheets.view');
     Route::resource('runsheets', Admin\RunsheetController::class)->only(['edit', 'update'])->middleware('can:runsheets.edit');
     Route::resource('runsheets', Admin\RunsheetController::class)->only('destroy')->middleware('can:runsheets.delete');
+    Route::middleware('can:shifts.view')->group(function () {
+        Route::get('crews/{crew}/shifts', [Admin\CrewShiftController::class, 'show'])->name('crews.shifts');
+        Route::put('crews/{crew}/shifts', [Admin\CrewShiftController::class, 'update'])->name('crews.shifts.update');
+    });
     Route::resource('crews', Admin\CrewController::class)->only('index')->middleware('can:crews.view');
     Route::resource('crews', Admin\CrewController::class)->only(['create', 'store'])->middleware('can:crews.create');
     Route::resource('crews', Admin\CrewController::class)->only('show')->middleware('can:crews.view');

@@ -21,7 +21,11 @@ class CrewController extends Controller
             ->when($request->filled('q'), fn ($q) => $q->where('title', 'like', '%'.$request->string('q').'%'))
             ->latest()->paginate(10)->withQueryString();
 
-        return view('admin.crews.index', ['crews' => $crews]);
+        return view('admin.crews.index', [
+            'crews' => $crews,
+            'weekLimits' => Auth::user()->shiftWeeks(),
+            'runsheets' => Auth::user()->can('shifts.view') ? CrewShiftController::visibleRunsheets()->map(fn ($r) => ['id' => $r->id, 'name' => $r->name, 'day_times' => $r->day_times ?: new \stdClass])->values() : collect(),
+        ]);
     }
 
     public function show(Crew $crew): View
