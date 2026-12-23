@@ -43,7 +43,7 @@
     @endif
     <div class="table-wrap">
         <table class="table cards tight" data-col-table>
-            <thead><tr><th>Answer</th><th>Submitted by</th>@if ($item->needs_approval)<th>Status</th>@endif @foreach ($item->fields as $f)<th data-col="f{{ $f->id }}">{{ $f->label }}</th>@endforeach<th class="text-right">Actions</th></tr></thead>
+            <thead><tr><th>Answer</th><th>Submitted by</th>@if ($item->needs_approval)<th>Status</th>@endif @foreach ($item->fields as $f)<th data-col="f{{ $f->id }}">{{ $f->label }}</th>@endforeach<th class="text-right cell-actions">Actions</th></tr></thead>
             <tbody>
             @foreach ($submissions as $s)
                 @php
