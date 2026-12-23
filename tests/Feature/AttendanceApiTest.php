@@ -64,9 +64,14 @@ class AttendanceApiTest extends TestCase
         return ['Authorization' => 'Bearer '.$plain];
     }
 
-    protected function body(CrewShift $s, bool $image = true): array
+    protected function photo(): UploadedFile
     {
-        return ['shift_id' => $s->id, 'latitude' => 24.8607, 'longitude' => 67.0011] + ($image ? ['image' => UploadedFile::fake()->image('selfie.jpg')] : []);
+        return UploadedFile::fake()->image('photo.jpg');
+    }
+
+    protected function body(CrewShift $s): array
+    {
+        return ['shift_id' => $s->id, 'latitude' => 24.8607, 'longitude' => 67.0011] + ['image' => $this->photo()];
     }
 
     public function test_clock_in_is_allowed_from_15_minutes_before_the_start(): void
@@ -91,7 +96,7 @@ class AttendanceApiTest extends TestCase
     {
         $s = $this->shift('2026-12-24', '16:00', '23:00');
         $this->at('2026-12-24 12:00');
-        $msg = $this->postJson('/api/attendance/clock-in', ['shift_id' => $s->id, 'latitude' => 1, 'longitude' => 1], $this->h())->assertStatus(422)->json('message');
+        $msg = $this->postJson('/api/attendance/clock-in', ['shift_id' => $s->id, 'latitude' => 1, 'longitude' => 1, 'image' => $this->photo()], $this->h())->assertStatus(422)->json('message');
         $this->assertStringContainsString('15 minutes before', $msg);
         $this->assertStringContainsString('04:00 PM', $msg);
         $this->assertStringContainsString('3h 45m', $msg);
@@ -101,36 +106,54 @@ class AttendanceApiTest extends TestCase
     {
         $s = $this->shift('2026-12-24', '08:00', '16:00');
         $this->at('2026-12-24 16:00');
-        $this->postJson('/api/attendance/clock-in', ['shift_id' => $s->id, 'latitude' => 1, 'longitude' => 1], $this->h())->assertStatus(422)->assertJsonPath('code', 'shift_ended');
+        $this->postJson('/api/attendance/clock-in', ['shift_id' => $s->id, 'latitude' => 1, 'longitude' => 1, 'image' => $this->photo()], $this->h())->assertStatus(422)->assertJsonPath('code', 'shift_ended');
 
         $this->at('2026-12-24 09:00');
-        $this->postJson('/api/attendance/clock-in', ['shift_id' => $s->id, 'latitude' => 1, 'longitude' => 1], $this->h())->assertOk();
-        $this->postJson('/api/attendance/clock-in', ['shift_id' => $s->id, 'latitude' => 1, 'longitude' => 1], $this->h())->assertStatus(422)->assertJsonPath('code', 'already_clocked_in');
+        $this->postJson('/api/attendance/clock-in', ['shift_id' => $s->id, 'latitude' => 1, 'longitude' => 1, 'image' => $this->photo()], $this->h())->assertOk();
+        $this->postJson('/api/attendance/clock-in', ['shift_id' => $s->id, 'latitude' => 1, 'longitude' => 1, 'image' => $this->photo()], $this->h())->assertStatus(422)->assertJsonPath('code', 'already_clocked_in');
     }
 
     public function test_clock_out_needs_a_clock_in_and_completes_the_shift(): void
     {
         $s = $this->shift('2026-12-24', '08:00', '16:00');
         $this->at('2026-12-24 08:05');
-        $this->postJson('/api/attendance/clock-out', ['shift_id' => $s->id, 'latitude' => 1, 'longitude' => 1], $this->h())->assertStatus(422)->assertJsonPath('code', 'not_clocked_in');
+        $this->postJson('/api/attendance/clock-out', ['shift_id' => $s->id, 'latitude' => 1, 'longitude' => 1, 'image' => $this->photo()], $this->h())->assertStatus(422)->assertJsonPath('code', 'not_clocked_in');
 
-        $this->postJson('/api/attendance/clock-in', ['shift_id' => $s->id, 'latitude' => 1, 'longitude' => 1], $this->h())->assertOk();
+        $this->postJson('/api/attendance/clock-in', ['shift_id' => $s->id, 'latitude' => 1, 'longitude' => 1, 'image' => $this->photo()], $this->h())->assertOk();
         $this->at('2026-12-24 16:10'); // even after the end, a clocked-in user can still clock out
         $r = $this->post('/api/attendance/clock-out', $this->body($s), $this->h() + ['Accept' => 'application/json'])->assertOk();
         $r->assertJsonPath('data.attendance.status', 'completed')->assertJsonPath('data.attendance.worked_minutes', 485)
             ->assertJsonPath('data.shift.attendance.status', 'completed')->assertJsonPath('data.shift.attendance.next_action', 'completed')
             ->assertJsonPath('data.shift.attendance.message', 'Completed');
-        $this->postJson('/api/attendance/clock-out', ['shift_id' => $s->id, 'latitude' => 1, 'longitude' => 1], $this->h())->assertStatus(422)->assertJsonPath('code', 'already_completed');
+        $this->postJson('/api/attendance/clock-out', ['shift_id' => $s->id, 'latitude' => 1, 'longitude' => 1, 'image' => $this->photo()], $this->h())->assertStatus(422)->assertJsonPath('code', 'already_completed');
     }
 
     public function test_night_shift_can_be_clocked_out_after_midnight(): void
     {
         $s = $this->shift('2026-12-24', '20:00', '06:00');
         $this->at('2026-12-24 19:50');
-        $this->postJson('/api/attendance/clock-in', ['shift_id' => $s->id, 'latitude' => 1, 'longitude' => 1], $this->h())->assertOk();
+        $this->postJson('/api/attendance/clock-in', ['shift_id' => $s->id, 'latitude' => 1, 'longitude' => 1, 'image' => $this->photo()], $this->h())->assertOk();
         $this->at('2026-12-25 06:00');
-        $this->postJson('/api/attendance/clock-out', ['shift_id' => $s->id, 'latitude' => 1, 'longitude' => 1], $this->h())->assertOk()
+        $this->postJson('/api/attendance/clock-out', ['shift_id' => $s->id, 'latitude' => 1, 'longitude' => 1, 'image' => $this->photo()], $this->h())->assertOk()
             ->assertJsonPath('data.attendance.worked_minutes', 610);
+    }
+
+    public function test_a_photo_is_required_to_clock_in_and_out(): void
+    {
+        $s = $this->shift('2026-12-24', '08:00', '16:00');
+        $this->at('2026-12-24 08:00');
+        $noPhoto = ['shift_id' => $s->id, 'latitude' => 1, 'longitude' => 2];
+
+        $r = $this->postJson('/api/attendance/clock-in', $noPhoto, $this->h())->assertStatus(422)->assertJsonPath('code', 'validation_failed');
+        $this->assertStringContainsString('Take a photo to clock in.', $r->getContent());
+        $this->assertSame(0, ShiftAttendance::count());
+
+        $this->postJson('/api/attendance/clock-in', $this->body($s), $this->h())->assertOk()->assertJsonPath('data.attendance.has_clock_in_image', true);
+        $r = $this->postJson('/api/attendance/clock-out', $noPhoto, $this->h())->assertStatus(422)->assertJsonPath('code', 'validation_failed');
+        $this->assertStringContainsString('Take a photo to clock out.', $r->getContent());
+        $this->assertNull(ShiftAttendance::first()->clock_out_at);
+
+        $this->postJson('/api/attendance/clock-out', $this->body($s), $this->h())->assertOk()->assertJsonPath('data.attendance.has_clock_out_image', true);
     }
 
     public function test_only_own_crew_shifts_and_valid_input(): void
@@ -140,10 +163,10 @@ class AttendanceApiTest extends TestCase
         $theirs = $sched->shifts()->create(['type' => 'runsheet', 'runsheet_id' => $this->runsheet->id, 'date' => '2026-12-24', 'shift_name' => 'X', 'start_time' => '08:00', 'end_time' => '16:00']);
         $this->at('2026-12-24 09:00');
 
-        $this->postJson('/api/attendance/clock-in', ['shift_id' => $theirs->id, 'latitude' => 1, 'longitude' => 1], $this->h())->assertForbidden()->assertJsonPath('code', 'not_your_shift');
-        $this->postJson('/api/attendance/clock-in', ['shift_id' => 999, 'latitude' => 1, 'longitude' => 1], $this->h())->assertForbidden();
+        $this->postJson('/api/attendance/clock-in', ['shift_id' => $theirs->id, 'latitude' => 1, 'longitude' => 1, 'image' => $this->photo()], $this->h())->assertForbidden()->assertJsonPath('code', 'not_your_shift');
+        $this->postJson('/api/attendance/clock-in', ['shift_id' => 999, 'latitude' => 1, 'longitude' => 1, 'image' => $this->photo()], $this->h())->assertForbidden();
         $this->postJson('/api/attendance/clock-in', ['shift_id' => $theirs->id], $this->h())->assertStatus(422)->assertJsonPath('code', 'validation_failed');
-        $this->postJson('/api/attendance/clock-in', ['shift_id' => $theirs->id, 'latitude' => 1, 'longitude' => 1])->assertUnauthorized();
+        $this->postJson('/api/attendance/clock-in', ['shift_id' => $theirs->id, 'latitude' => 1, 'longitude' => 1, 'image' => $this->photo()])->assertUnauthorized();
     }
 
     public function test_shift_lists_tell_the_app_which_button_to_show(): void
@@ -162,14 +185,14 @@ class AttendanceApiTest extends TestCase
         $this->assertSame(['clock_in', false, 'Clock in opens at 07:45 PM'], [$a['next_action'], $a['can_clock_in'], $a['message']]);
         $this->assertSame('missed', $find($week(), 'Past')['status']);
 
-        $this->postJson('/api/attendance/clock-in', ['shift_id' => $day->id, 'latitude' => 1, 'longitude' => 1], $this->h())->assertOk();
+        $this->postJson('/api/attendance/clock-in', ['shift_id' => $day->id, 'latitude' => 1, 'longitude' => 1, 'image' => $this->photo()], $this->h())->assertOk();
         $a = $find($week(), 'Day');
         $this->assertSame(['clocked_in', 'clock_out', 'Clock out', true], [$a['status'], $a['next_action'], $a['message'], $a['can_clock_out']]);
         $cur = $this->getJson('/api/shifts/current', $this->h())->assertOk();
         $cur->assertJsonPath('data.next.attendance.next_action', 'clock_out');
 
         $this->at('2026-12-24 12:00');
-        $this->postJson('/api/attendance/clock-out', ['shift_id' => $day->id, 'latitude' => 1, 'longitude' => 1], $this->h())->assertOk();
+        $this->postJson('/api/attendance/clock-out', ['shift_id' => $day->id, 'latitude' => 1, 'longitude' => 1, 'image' => $this->photo()], $this->h())->assertOk();
         $this->assertSame(['completed', 'completed', 'Completed'], array_values(array_intersect_key($find($week(), 'Day'), array_flip(['status', 'next_action', 'message']))));
     }
 
@@ -177,7 +200,7 @@ class AttendanceApiTest extends TestCase
     {
         $s = $this->shift('2026-12-24', '08:00', '16:00');
         $this->at('2026-12-24 08:00');
-        $this->postJson('/api/attendance/clock-in', ['shift_id' => $s->id, 'latitude' => 1, 'longitude' => 1], $this->h())->assertOk();
+        $this->postJson('/api/attendance/clock-in', ['shift_id' => $s->id, 'latitude' => 1, 'longitude' => 1, 'image' => $this->photo()], $this->h())->assertOk();
 
         $this->at('2026-12-24 18:00');
         $r = $this->getJson('/api/shifts/current', $this->h())->assertOk()->assertJsonCount(0, 'data.active');
@@ -195,13 +218,13 @@ class AttendanceApiTest extends TestCase
         $this->at('2026-12-24 08:00');
 
         // about 220 m north
-        $far = ['shift_id' => $s->id, 'latitude' => 24.8627, 'longitude' => 67.0011];
+        $far = ['shift_id' => $s->id, 'latitude' => 24.8627, 'longitude' => 67.0011, 'image' => $this->photo()];
         $msg = $this->postJson('/api/attendance/clock-in', $far, $this->h())->assertStatus(422)->assertJsonPath('code', 'outside_site_radius')->json('message');
         $this->assertStringContainsString('Plant 1', $msg);
         $this->assertSame(0, ShiftAttendance::count());
 
         // about 55 m away is fine
-        $near = ['shift_id' => $s->id, 'latitude' => 24.8612, 'longitude' => 67.0011];
+        $near = ['shift_id' => $s->id, 'latitude' => 24.8612, 'longitude' => 67.0011, 'image' => $this->photo()];
         $this->postJson('/api/attendance/clock-in', $near, $this->h())->assertOk();
 
         $this->postJson('/api/attendance/clock-out', $far, $this->h())->assertStatus(422)->assertJsonPath('code', 'outside_site_radius');

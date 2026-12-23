@@ -35,7 +35,6 @@
             @include('partials.brand-logo')
             <span>
                 <div class="brand-name">{{ \App\Support\CompanyProfile::name() }}</div>
-                <div class="brand-sub">Admin panel</div>
             </span>
         </a>
 

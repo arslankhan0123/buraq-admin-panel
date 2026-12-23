@@ -13,12 +13,12 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
-/** Clock in / clock out of a shift of the signed-in user's crew, with a selfie and the place. */
+/** Clock in / clock out of a shift of the signed-in user's crew, with a photo and the place. */
 class AttendanceController extends Controller
 {
     public function clockIn(Request $request): JsonResponse
     {
-        $data = $this->validated($request);
+        $data = $this->validated($request, 'clock in');
         $user = $request->user();
         $shift = $this->shift($request, (int) $data['shift_id']);
         if (! $shift) {
@@ -42,7 +42,7 @@ class AttendanceController extends Controller
             return ApiResponse::error($problem[1], $problem[0], 422);
         }
 
-        $image = $request->hasFile('image') ? $request->file('image')->store("attendance/{$user->id}/in") : null;
+        $image = $request->file('image')->store("attendance/{$user->id}/in");
 
         try {
             $attendance = ShiftAttendance::create([
@@ -50,7 +50,7 @@ class AttendanceController extends Controller
                 'clock_in_latitude' => $data['latitude'], 'clock_in_longitude' => $data['longitude'], 'clock_in_image' => $image, 'status' => 'active',
             ]);
         } catch (UniqueConstraintViolationException) {
-            $image && Storage::delete($image);
+            Storage::delete($image);
 
             return ApiResponse::error('You are already clocked in for this shift.', 'already_clocked_in', 422);
         }
@@ -60,7 +60,7 @@ class AttendanceController extends Controller
 
     public function clockOut(Request $request): JsonResponse
     {
-        $data = $this->validated($request);
+        $data = $this->validated($request, 'clock out');
         $user = $request->user();
         $shift = $this->shift($request, (int) $data['shift_id']);
         if (! $shift) {
@@ -80,7 +80,7 @@ class AttendanceController extends Controller
         }
 
         $now = now()->setTimezone(config('app.timezone'));
-        $image = $request->hasFile('image') ? $request->file('image')->store("attendance/{$user->id}/out") : null;
+        $image = $request->file('image')->store("attendance/{$user->id}/out");
 
         $attendance->update([
             'clock_out_at' => $now, 'clock_out_latitude' => $data['latitude'], 'clock_out_longitude' => $data['longitude'],
@@ -90,13 +90,15 @@ class AttendanceController extends Controller
         return $this->done('Clock-out successful.', $shift, $attendance, $now);
     }
 
-    protected function validated(Request $request): array
+    protected function validated(Request $request, string $action): array
     {
         return $request->validate([
             'shift_id' => ['required', 'integer'],
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
-            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
+        ], [
+            'image.required' => 'Take a photo to '.$action.'.',
         ]);
     }
 

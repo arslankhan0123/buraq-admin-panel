@@ -13,8 +13,8 @@
     .head { background: #e4f1fb; border: 1px solid #b9d9f0; border-radius: 8px; padding: 10px 16px; margin: -14px 0 7px; }
     .head table { width: 100%; border-collapse: collapse; }
     .head td { vertical-align: middle; }
-    .logo-wrap { width: 78px; }
-    .logo { width: 62px; height: 62px; }
+    .logo-wrap { width: 128px; }
+    .logo { max-width: 114px; max-height: 64px; }
     .co-name { font-size: 21px; font-weight: bold; color: #0b6fa4; letter-spacing: .2px; text-transform: uppercase; }
     .co-line { font-size: 8.8px; color: #34495c; margin-top: 2px; }
     .doc-title { text-align: right; font-size: 13.5px; font-weight: bold; color: #0b6fa4; text-transform: uppercase; }

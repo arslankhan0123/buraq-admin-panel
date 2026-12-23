@@ -81,12 +81,12 @@ class CompanyProfile
     /** The uploaded logo, or the built-in Buraq logo. */
     public static function logoUrl(): string
     {
-        return self::customLogoUrl() ?? asset('brand/buraq-logo.png');
+        return self::customLogoUrl() ?? asset('brand/buraq-logo.png').'?v=2';
     }
 
     public static function faviconUrl(): string
     {
-        return self::customFaviconUrl() ?? asset('brand/favicon.ico');
+        return self::customFaviconUrl() ?? asset('brand/favicon.ico').'?v=2';
     }
 
     /** Only when the company uploaded its own. */

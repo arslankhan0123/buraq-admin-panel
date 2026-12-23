@@ -620,7 +620,7 @@
                       "key": "image",
                       "type": "file",
                       "src": [],
-                      "description": "Selfie (jpg/png, up to 5 MB). Optional."
+                      "description": "Required. Any photo, of the work or of yourself, front or back camera (jpg/png, up to 5 MB)."
                     }
                   ]
                 },
@@ -634,7 +634,7 @@
                     "clock-in"
                   ]
                 },
-                "description": "Allowed from 15 minutes before the shift starts until it ends. Send the shift_id, the place and (optionally) a selfie. Response includes the shift with its new attendance state. You must be within 100 m of a site of the shift (site latitude/longitude are set in the admin panel); otherwise the error code is outside_site_radius."
+                "description": "Allowed from 15 minutes before the shift starts until it ends. Send the shift_id, the place and a photo (required). Response includes the shift with its new attendance state. You must be within 100 m of a site of the shift (site latitude/longitude are set in the admin panel); otherwise the error code is outside_site_radius."
               },
               "response": []
             },
@@ -671,7 +671,7 @@
                       "key": "image",
                       "type": "file",
                       "src": [],
-                      "description": "Selfie (jpg/png, up to 5 MB). Optional."
+                      "description": "Required. Any photo, of the work or of yourself, front or back camera (jpg/png, up to 5 MB)."
                     }
                   ]
                 },
@@ -685,7 +685,7 @@
                     "clock-out"
                   ]
                 },
-                "description": "Finishes a shift the user clocked in to (allowed even after the shift time is over). You must be within 100 m of a site of the shift (site latitude/longitude are set in the admin panel); otherwise the error code is outside_site_radius."
+                "description": "Finishes a shift the user clocked in to (allowed even after the shift time is over). A photo is required. You must be within 100 m of a site of the shift (site latitude/longitude are set in the admin panel); otherwise the error code is outside_site_radius."
               },
               "response": []
             }
