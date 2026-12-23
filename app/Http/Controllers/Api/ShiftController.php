@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Crew;
 use App\Models\CrewShift;
 use App\Support\ApiResponse;
+use App\Support\ShiftPresenter;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
@@ -24,19 +25,26 @@ class ShiftController extends Controller
         $now = $this->now();
 
         if (! $crew) {
-            return ApiResponse::success('You are not in any crew.', ['crew' => null, 'now' => $now->toIso8601String(), 'timezone' => $now->getTimezone()->getName(), 'active' => [], 'next' => null]);
+            return ApiResponse::success('You are not in any crew.', ['crew' => null, 'now' => $now->toIso8601String(), 'timezone' => $now->getTimezone()->getName(), 'active' => [], 'needs_clock_out' => [], 'next' => null]);
         }
 
         // A night shift that started yesterday is still running early today, so look one day back.
-        $shifts = $this->shifts($crew, $now->copy()->subDay()->startOfDay(), $now->copy()->addDays(14)->endOfDay())
-            ->map(fn (CrewShift $s) => $this->present($s, $now));
+        $uid = $request->user()->id;
+        $shifts = $this->shifts($crew, $now->copy()->subDay()->startOfDay(), $now->copy()->addDays(14)->endOfDay(), $uid)
+            ->map(fn (CrewShift $s) => ShiftPresenter::present($s, $now, $uid));
 
         $active = $shifts->where('status', 'active')->values();
+
+        // Shifts that already ended but the user clocked in and never clocked out: the app should offer "Clock out".
+        $open = CrewShift::whereHas('attendances', fn ($q) => $q->where('user_id', $uid)->where('status', 'active'))
+            ->with(['runsheet.entries.site', 'attendances' => fn ($q) => $q->where('user_id', $uid)])->get()
+            ->map(fn (CrewShift $s) => ShiftPresenter::present($s, $now, $uid))
+            ->reject(fn ($s) => $active->contains('id', $s['id']))->values();
         $next = $shifts->where('status', 'upcoming')->first();
 
         return ApiResponse::success($active->isEmpty() ? 'No shift is running right now.' : 'Active shift fetched.', [
             'crew' => $this->crewData($crew), 'now' => $now->toIso8601String(), 'timezone' => $now->getTimezone()->getName(),
-            'active' => $active, 'next' => $next,
+            'active' => $active, 'needs_clock_out' => $open, 'next' => $next,
         ]);
     }
 
@@ -53,7 +61,8 @@ class ShiftController extends Controller
             return ApiResponse::list('You are not in any crew.', 'shifts', [], null, ['crew' => null] + $range);
         }
 
-        $shifts = $this->shifts($crew, $from, $to)->map(fn (CrewShift $s) => $this->present($s, $now));
+        $uid = $request->user()->id;
+        $shifts = $this->shifts($crew, $from, $to, $uid)->map(fn (CrewShift $s) => ShiftPresenter::present($s, $now, $uid));
 
         return ApiResponse::list('Shifts fetched.', 'shifts', $shifts, null, ['crew' => $this->crewData($crew)] + $range);
     }
@@ -75,56 +84,13 @@ class ShiftController extends Controller
     }
 
     /** Shifts of the crew that START between the two moments, with their runsheets. */
-    protected function shifts(Crew $crew, CarbonInterface $from, CarbonInterface $to)
+    protected function shifts(Crew $crew, CarbonInterface $from, CarbonInterface $to, ?int $uid = null)
     {
         return CrewShift::query()
             ->whereHas('schedule', fn ($q) => $q->where('crew_id', $crew->id))
             ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
-            ->with(['runsheet.entries.site'])
+            ->with(['runsheet.entries.site', 'attendances' => fn ($q) => $q->where('user_id', $uid)])
             ->orderBy('date')->orderBy('start_time')->orderBy('id')
             ->get();
-    }
-
-    protected function present(CrewShift $s, CarbonInterface $now): array
-    {
-        $tz = $now->getTimezone();
-        $date = $s->date->toDateString();
-        $start = Carbon::parse($date.' '.substr((string) $s->start_time, 0, 5), $tz);
-        $end = Carbon::parse($date.' '.substr((string) $s->end_time, 0, 5), $tz);
-        if ($end->lessThanOrEqualTo($start)) {
-            $end->addDay(); // ends the next day
-        }
-
-        $status = $now->lt($start) ? 'upcoming' : ($now->lt($end) ? 'active' : 'ended');
-        $rs = $s->runsheet;
-        $dayNo = $start->isoWeekday();
-
-        return [
-            'id' => $s->id,
-            'name' => $s->shift_name,
-            'type' => $s->type,
-            'date' => $date,
-            'end_date' => $end->toDateString(),
-            'start_time' => $start->format('H:i'),
-            'end_time' => $end->format('H:i'),
-            'start_at' => $start->toIso8601String(),
-            'end_at' => $end->toIso8601String(),
-            'is_overnight' => $end->toDateString() !== $date,
-            'duration_minutes' => $start->diffInMinutes($end),
-            'status' => $status,
-            'minutes_left' => $status === 'active' ? $now->diffInMinutes($end) : null,
-            'starts_in_minutes' => $status === 'upcoming' ? $now->diffInMinutes($start) : null,
-            'runsheet' => $rs ? [
-                'id' => $rs->id,
-                'name' => $rs->name,
-                'notes' => $rs->notes,
-                'tours' => $rs->entries->where('day_of_week', $dayNo)->sortBy('sequence')->values()->map(fn ($e) => [
-                    'tour_name' => $e->tour_name,
-                    'start_time' => $e->start_time ? substr((string) $e->start_time, 0, 5) : null,
-                    'end_time' => $e->end_time ? substr((string) $e->end_time, 0, 5) : null,
-                    'site' => $e->site ? ['id' => $e->site->id, 'name' => $e->site->name, 'address' => $e->site->address] : null,
-                ])->all(),
-            ] : null,
-        ];
     }
 }

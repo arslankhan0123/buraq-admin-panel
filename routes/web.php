@@ -69,6 +69,16 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
     Route::resource('runsheets', Admin\RunsheetController::class)->only('show')->middleware('can:runsheets.view');
     Route::resource('runsheets', Admin\RunsheetController::class)->only(['edit', 'update'])->middleware('can:runsheets.edit');
     Route::resource('runsheets', Admin\RunsheetController::class)->only('destroy')->middleware('can:runsheets.delete');
+    Route::middleware('can:attendance.view')->group(function () {
+        Route::get('attendance', [Admin\AttendanceController::class, 'index'])->name('attendance.index');
+        Route::get('attendance/{attendance}/image/{which}', [Admin\AttendanceController::class, 'image'])->whereIn('which', ['in', 'out'])->name('attendance.image');
+    });
+    Route::middleware('can:attendance.edit')->group(function () {
+        Route::get('attendance/{attendance}/edit', [Admin\AttendanceController::class, 'edit'])->name('attendance.edit');
+        Route::put('attendance/{attendance}', [Admin\AttendanceController::class, 'update'])->name('attendance.update');
+    });
+    Route::delete('attendance/{attendance}', [Admin\AttendanceController::class, 'destroy'])->middleware('can:attendance.delete')->name('attendance.destroy');
+
     Route::middleware('can:shifts.view')->group(function () {
         Route::get('crews/{crew}/shifts', [Admin\CrewShiftController::class, 'show'])->name('crews.shifts');
         Route::put('crews/{crew}/shifts', [Admin\CrewShiftController::class, 'update'])->name('crews.shifts.update');

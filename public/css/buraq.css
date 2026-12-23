@@ -635,3 +635,12 @@ input[type="file"].input::file-selector-button:hover { filter: brightness(1.1); 
 .pf-file svg { width: 16px; height: 16px; }
 .pf-add { margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--border); }
 @media (max-width: 1100px) { .pf-cols { grid-template-columns: 1fr; } }
+
+/* Accordion cards (<details class="card acc">) */
+.acc > summary { list-style: none; cursor: pointer; }
+.acc > summary::-webkit-details-marker { display: none; }
+.acc:not([open]) > .acc-head { border-bottom: 0; }
+.acc-meta { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.acc-chev { display: inline-flex; transition: transform .2s; color: var(--text-muted); }
+.acc[open] > .acc-head .acc-chev { transform: rotate(180deg); }
+.acc-chev svg { width: 18px; height: 18px; }

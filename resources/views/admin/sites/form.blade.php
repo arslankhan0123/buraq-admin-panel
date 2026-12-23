@@ -18,6 +18,8 @@
         <x-field name="status" label="Status" :value="$site->status" :options="['active' => 'Active', 'inactive' => 'Inactive']" required />
         <x-field name="address" label="Address" :value="$site->address" span />
         <x-field name="city" label="City" :value="$site->city" />
+        <x-field name="latitude" label="Latitude" type="number" step="any" min="-90" max="90" :value="$site->latitude" placeholder="24.8607343" hint="Used to check that staff clock in and out within {{ \App\Support\ShiftClock::SITE_RADIUS_METERS }} m of the site." />
+        <x-field name="longitude" label="Longitude" type="number" step="any" min="-180" max="180" :value="$site->longitude" placeholder="67.0011364" />
         <x-field name="contact_person" label="Contact person" :value="$site->contact_person" />
         <x-field name="contact_phone" label="Contact phone" :value="$site->contact_phone" />
     </div>

@@ -37,6 +37,7 @@ class User extends Authenticatable
         'sites' => ['label' => 'Sites', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
         'runsheets' => ['label' => 'Runsheets', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
         'crews' => ['label' => 'Crews', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
+        'attendance' => ['label' => 'Attendance', 'actions' => ['view' => 'View', 'edit' => 'Adjust hours', 'delete' => 'Delete']],
         'shifts' => ['label' => 'Shifts', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
         'locations' => ['label' => 'Live locations', 'actions' => ['view' => 'View']],
         'forms' => ['label' => 'Forms', 'actions' => ['view' => 'View', 'fill' => 'Fill in', 'submissions' => 'See submissions', 'create' => 'Build', 'edit' => 'Edit', 'delete' => 'Delete']],
@@ -187,6 +188,12 @@ class User extends Authenticatable
     }
 
     /** @return list<string> every permission this user has (all of them for a master admin) */
+    /** The crew this user belongs to (a user is in one crew at most). */
+    public function crew(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Crew::class, 'crew_user');
+    }
+
     public function permissionKeys(): array
     {
         if ($this->isMasterAdmin()) {

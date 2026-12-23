@@ -46,6 +46,9 @@ Route::name('api.')->group(function () {
         Route::get('shifts', [Api\ShiftController::class, 'index'])->name('shifts.index');
         Route::get('shifts/current', [Api\ShiftController::class, 'current'])->name('shifts.current');
 
+        Route::post('attendance/clock-in', [Api\AttendanceController::class, 'clockIn'])->name('attendance.clock-in');
+        Route::post('attendance/clock-out', [Api\AttendanceController::class, 'clockOut'])->name('attendance.clock-out');
+
         Route::post('location', [Api\LocationController::class, 'store'])->name('location.store');
         Route::post('location/batch', [Api\LocationController::class, 'batch'])->name('location.batch');
         Route::get('location/latest', [Api\LocationController::class, 'latest'])->name('location.latest');
