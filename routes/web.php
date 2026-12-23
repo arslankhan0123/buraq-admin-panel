@@ -64,6 +64,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
     Route::resource('companies', Admin\CompanyController::class)->only('show')->middleware('can:companies.view');
 
     // Sites
+    Route::resource('crews', Admin\CrewController::class)->only('index')->middleware('can:crews.view');
+    Route::resource('crews', Admin\CrewController::class)->only(['create', 'store'])->middleware('can:crews.create');
+    Route::resource('crews', Admin\CrewController::class)->only('show')->middleware('can:crews.view');
+    Route::resource('crews', Admin\CrewController::class)->only(['edit', 'update'])->middleware('can:crews.edit');
+    Route::resource('crews', Admin\CrewController::class)->only('destroy')->middleware('can:crews.delete');
     Route::resource('sites', Admin\SiteController::class)->only('index')->middleware('can:sites.view');
     Route::resource('sites', Admin\SiteController::class)->only(['create', 'store'])->middleware('can:sites.create');
     Route::resource('sites', Admin\SiteController::class)->only(['edit', 'update'])->middleware('can:sites.edit');
