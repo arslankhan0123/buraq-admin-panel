@@ -80,3 +80,22 @@
         document.addEventListener(t, function (e) { if (e.target.matches && e.target.matches('input[type="file"].input')) e.target.classList.remove('is-drag'); });
     });
 })();
+
+/* A location input that follows a Companies / Sites dropdown: picking a company fills in its address */
+(function () {
+    function setup(target) {
+        var source = document.getElementById(target.dataset.fillFrom);
+        if (!source) return;
+        var map = {};
+        try { map = JSON.parse(target.dataset.fillMap || '{}'); } catch (e) {}
+        var auto = !target.value;           // a value the user typed or that came from the server is kept
+        target.addEventListener('input', function () { auto = false; });
+        function apply() {
+            var text = map[source.value] || '';
+            if (auto || !target.value) { target.value = text; auto = true; }
+        }
+        source.addEventListener('change', apply);
+        apply();
+    }
+    document.querySelectorAll('[data-fill-from]').forEach(setup);
+})();

@@ -63,6 +63,37 @@ class Pdf
         ]);
     }
 
+    /**
+     * An image of the default disk as a small data URI for embedding (scaled down to keep PDFs light).
+     * Returns null when the file is missing or isn't a usable image.
+     */
+    public static function imageSrc(string $path, int $max = 700): ?string
+    {
+        $disk = \Illuminate\Support\Facades\Storage::disk();
+        if (! $disk->exists($path)) {
+            return null;
+        }
+        $raw = $disk->get($path);
+
+        if (function_exists('imagecreatefromstring') && ($img = @imagecreatefromstring($raw))) {
+            $w = imagesx($img);
+            $h = imagesy($img);
+            $scale = min(1, $max / max($w, $h));
+            $nw = max(1, (int) round($w * $scale));
+            $nh = max(1, (int) round($h * $scale));
+            $out = imagecreatetruecolor($nw, $nh);
+            imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
+            imagecopyresampled($out, $img, 0, 0, 0, 0, $nw, $nh, $w, $h);
+            ob_start();
+            imagejpeg($out, null, 78);
+            $jpeg = ob_get_clean();
+
+            return 'data:image/jpeg;base64,'.base64_encode($jpeg);
+        }
+
+        return strlen($raw) < 1500000 ? 'data:'.$disk->mimeType($path).';base64,'.base64_encode($raw) : null;
+    }
+
     /** Running header and footer on every page except the cover. */
     protected static function decorate(\Dompdf\Dompdf $dompdf, array $company, string $title): void
     {

@@ -65,6 +65,7 @@
                     @endforeach
                     <td class="cell-actions"><div class="actions">
                         <a href="{{ $viewUrl }}" class="btn btn-sm" title="View"><x-icon name="eye" /> {{ $item->needs_approval && $s->isPending() ? 'Review' : 'View' }}</a>
+                        <a href="{{ route('admin.'.$module.'.submissions.pdf.one', [$item, $s]) }}" class="btn btn-sm btn-icon" title="Download PDF"><x-icon name="pdf" /></a>
                         @can($module.'.delete')
                         <form method="POST" action="{{ route('admin.'.$module.'.submissions.destroy', [$item, $s]) }}" data-confirm="Delete this answer?">
                             @csrf @method('DELETE') <button class="btn btn-sm btn-icon btn-danger" title="Delete"><x-icon name="trash" /></button>

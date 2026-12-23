@@ -11,12 +11,17 @@
             $names = [];
             foreach ($files as $file) {
                 $ext = strtolower(pathinfo($file['name'] ?? '', PATHINFO_EXTENSION));
-                $names[] = e($file['name'] ?? basename($file['path'])).' ('.number_format(($file['size'] ?? 0) / 1024, 1).' KB)';
-                if (in_array($ext, $imageExt, true) && ($file['size'] ?? 0) < 2500000 && \Illuminate\Support\Facades\Storage::exists($file['path'])) {
-                    $images[] = ['label' => $f->label, 'src' => 'data:'.\Illuminate\Support\Facades\Storage::mimeType($file['path']).';base64,'.base64_encode(\Illuminate\Support\Facades\Storage::get($file['path']))];
+                $label = $file['name'] ?? basename($file['path']);
+                $src = in_array($ext, $imageExt, true) ? \App\Support\Pdf::imageSrc($file['path']) : null;
+                if ($src) {
+                    $images[] = ['label' => $label, 'src' => $src];
+                } else {
+                    $names[] = e($label).' ('.number_format(($file['size'] ?? 0) / 1024, 1).' KB)';
                 }
             }
-            $rows[] = ['label' => $f->label, 'html' => $names ? implode('<br>', $names) : '<span class="muted">—</span>', 'wide' => true];
+            if ($names || ! $images) {
+                $rows[] = ['label' => $f->label, 'html' => $names ? implode('<br>', $names) : '<span class="muted">—</span>', 'wide' => true];
+            }
             continue;
         }
         $blank = $value === null || $value === '' || $value === [];
@@ -65,10 +70,15 @@
 @if ($images)
 <div class="card">
     <div class="card-title">Attached images</div>
-    <div class="imgs">
-        @foreach ($images as $img)
-            <img class="shot" src="{{ $img['src'] }}" alt=""><div class="cap">{{ $img['label'] }}</div>
+    <table class="imgs">
+        @foreach (array_chunk($images, 3) as $row)
+            <tr>
+                @foreach ($row as $img)
+                    <td><img class="shot" src="{{ $img['src'] }}" alt=""><div class="cap">{{ $img['label'] }}</div></td>
+                @endforeach
+                @for ($i = count($row); $i < 3; $i++)<td></td>@endfor
+            </tr>
         @endforeach
-    </div>
+    </table>
 </div>
 @endif

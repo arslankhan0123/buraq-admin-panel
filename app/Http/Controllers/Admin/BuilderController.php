@@ -477,6 +477,14 @@ class BuilderController extends Controller
      */
     protected function validateFields(DynamicForm $form, Collection $fields, array $input): array
     {
+        // The location is taken from the company that was picked, when it was left empty.
+        if (($link = $form->loadMissing('fields')->companyLocation()) && $fields->contains(fn ($f) => $f->id === $link[0]->id) && blank($input[$link[0]->key] ?? null)) {
+            $picked = $input[$link[1]->key] ?? null;
+            if ($picked !== null && $picked !== '') {
+                $input[$link[0]->key] = Sources::locations('companies', [$picked])[(int) $picked] ?? null;
+            }
+        }
+
         $rules = [];
         foreach ($fields as $field) {
             // One file sent to a "multiple files" input is simply a list of one.

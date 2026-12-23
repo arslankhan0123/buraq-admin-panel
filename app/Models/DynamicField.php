@@ -104,6 +104,10 @@ class DynamicField extends Model
     {
         $rules = [$this->required ? 'required' : 'nullable'];
 
+        if ($this->followsCompany()) {
+            return array_merge($rules, ['string', 'max:500']);
+        }
+
         switch ($this->type) {
             case 'number':
                 $rules[] = 'numeric';
@@ -146,6 +150,12 @@ class DynamicField extends Model
         }
 
         return $rules;
+    }
+
+    /** True for the "Location" input that follows the company picked in the same form (it takes text, whatever its type). */
+    public function followsCompany(): bool
+    {
+        return $this->form && ($link = $this->form->loadMissing('fields')->companyLocation()) && $link[0]->id === $this->id;
     }
 
     public function isGroup(): bool
@@ -321,6 +331,10 @@ class DynamicField extends Model
 
         if ($this->type === 'file') {
             return collect(self::filesOf($value))->map(fn ($f) => (string) ($f['name'] ?? basename($f['path'])))->implode(', ');
+        }
+
+        if ($this->followsCompany()) {
+            return (string) $value;
         }
 
         if ($this->isChoice()) {

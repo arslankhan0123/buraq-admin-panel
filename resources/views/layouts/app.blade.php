@@ -94,6 +94,6 @@
         </main>
     </div>
 </div>
-<script src="{{ asset('js/buraq.js') }}?v=2"></script>
+<script src="{{ asset('js/buraq.js') }}?v=3"></script>
 </body>
 </html>

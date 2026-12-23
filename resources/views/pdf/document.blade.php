@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <title>{{ $title }}</title>
 <style>
-    @page { margin: 44px 32px 52px 32px; }
+    @page { margin: 36px 28px 46px 28px; }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: 'DejaVu Sans', sans-serif; font-size: 9.5px; line-height: 1.45; color: #1c2b39; }
+    body { margin: 0; font-family: 'DejaVu Sans', sans-serif; font-size: 9.5px; line-height: 1.25; color: #1c2b39; }
     .muted { color: #8896a5; }
 
     /* header (first page) */
-    .head { background: #e4f1fb; border: 1px solid #b9d9f0; border-radius: 8px; padding: 14px 18px; margin: -22px 0 14px; }
+    .head { background: #e4f1fb; border: 1px solid #b9d9f0; border-radius: 8px; padding: 10px 16px; margin: -14px 0 7px; }
     .head table { width: 100%; border-collapse: collapse; }
     .head td { vertical-align: middle; }
     .logo-wrap { width: 78px; }
@@ -21,11 +21,11 @@
     .doc-sub { text-align: right; font-size: 9px; font-weight: bold; color: #0b6fa4; text-transform: uppercase; margin-top: 2px; }
 
     /* cards */
-    .card { border: 1px solid #d3e3ef; border-radius: 8px; padding: 10px 12px 12px; margin-bottom: 12px; }
+    .card { border: 1px solid #d3e3ef; border-radius: 8px; padding: 5px 7px 5px; margin-bottom: 6px; }
     .card.keep { page-break-inside: avoid; }
-    .card-title { background: #e8f3fb; border: 1px solid #c6dff0; border-radius: 5px; color: #0b6fa4; font-weight: bold; font-size: 10px; text-transform: uppercase; letter-spacing: .3px; padding: 5px 10px; margin-bottom: 8px; }
+    .card-title { background: #e8f3fb; border: 1px solid #c6dff0; border-radius: 5px; color: #0b6fa4; font-weight: bold; font-size: 10px; text-transform: uppercase; letter-spacing: .3px; padding: 3px 9px; margin-bottom: 4px; }
     table.kv { width: 100%; border-collapse: separate; border-spacing: 0; }
-    table.kv td { padding: 5px 8px; border-bottom: 1px solid #e6eef5; vertical-align: top; font-size: 9.6px; }
+    table.kv td { padding: 2px 7px; border-bottom: 1px solid #e6eef5; vertical-align: top; font-size: 9.6px; }
     table.kv td.l { width: 17%; background: #f4f8fb; color: #51657a; font-weight: bold; font-size: 8.2px; text-transform: uppercase; letter-spacing: .2px; }
     table.kv td.v { width: 33%; }
     table.kv td.l.wide { width: 17%; }
@@ -40,10 +40,11 @@
     table.data th { background: #0b6fa4; color: #fff; text-align: left; padding: 6px 7px; font-size: 8.5px; text-transform: uppercase; }
     table.data td { padding: 5px 7px; border-bottom: 1px solid #e0ebf3; vertical-align: top; font-size: 9px; }
     table.data tr:nth-child(even) td { background: #f5f9fc; }
-    .imgs { text-align: center; }
-    .imgs .shot { max-width: 300px; max-height: 240px; margin: 4px 8px 0; }
-    .imgs .cap { font-size: 8.5px; color: #34495c; margin-bottom: 8px; }
-    .note { margin-top: 8px; padding: 7px 10px; background: #f4f8fb; border-left: 3px solid #0b6fa4; font-size: 9px; }
+    table.imgs { width: 100%; border-collapse: collapse; }
+    table.imgs td { width: 33.3%; text-align: center; vertical-align: top; padding: 2px 4px 3px; page-break-inside: avoid; }
+    table.imgs .shot { max-width: 100%; max-height: 120px; border: 1px solid #d3e3ef; }
+    table.imgs .cap { font-size: 7.5px; color: #51657a; margin-top: 1px; }
+    .note { margin-top: 5px; padding: 7px 10px; background: #f4f8fb; border-left: 3px solid #0b6fa4; font-size: 9px; }
 </style>
 </head>
 <body>

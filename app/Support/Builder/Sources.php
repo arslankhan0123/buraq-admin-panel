@@ -150,6 +150,26 @@ class Sources
             ->all();
     }
 
+    /** Modules that have a place (address) and can fill a "location" input. */
+    public const LOCATION_SOURCES = ['companies', 'sites'];
+
+    /**
+     * The location text of records, e.g. "Street 5, Lahore, Pakistan", keyed by id.
+     *
+     * @param  iterable<int|string>  $ids
+     * @return array<int, string>
+     */
+    public static function locations(string $key, iterable $ids): array
+    {
+        if (! in_array($key, self::LOCATION_SOURCES, true)) {
+            return [];
+        }
+
+        return self::query($key)->whereIn('id', collect($ids)->all())->get()
+            ->mapWithKeys(fn ($m) => [$m->id => collect([$m->address, $m->city, $key === 'companies' ? $m->country : null])->filter()->implode(', ')])
+            ->filter()->all();
+    }
+
     /** What the builder page needs to know about the sources (JSON for its JavaScript). */
     public static function catalog(): array
     {
