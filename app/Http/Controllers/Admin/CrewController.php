@@ -23,6 +23,7 @@ class CrewController extends Controller
 
         return view('admin.crews.index', [
             'crews' => $crews,
+            'online' => Auth::user()->can('locations.view') ? LocationController::onlineByCrew() : [],
             'weekLimits' => Auth::user()->shiftWeeks(),
             'runsheets' => Auth::user()->can('shifts.view') ? CrewShiftController::visibleRunsheets()->map(fn ($r) => ['id' => $r->id, 'name' => $r->name, 'day_times' => $r->day_times ?: new \stdClass])->values() : collect(),
         ]);

@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Company;
 use App\Models\Crew;
+use App\Models\Site;
 use App\Models\User;
+use App\Models\UserLocation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -81,5 +84,41 @@ class CrewTest extends TestCase
 
         $own = User::factory()->permitted(['crews.view', 'crews.edit'])->create(['data_scope' => ['crews' => 'own']]);
         $this->actingAs($own)->get(route('admin.crews.edit', $crew))->assertNotFound();
+    }
+
+    public function test_the_location_button_counts_and_shows_only_the_crews_people(): void
+    {
+        $admin = $this->admin();
+        [$on, $off, $other] = [User::factory()->create(['name' => 'Arslan']), User::factory()->create(['name' => 'Bilal']), User::factory()->create(['name' => 'Chand'])];
+        $crew = Crew::create(['title' => 'Night Patrol']);
+        $crew->users()->attach([$on->id, $off->id]);
+        $empty = Crew::create(['title' => 'Empty']);
+        $company = Company::create(['name' => 'Acme']);
+        Site::create(['company_id' => $company->id, 'name' => 'Plant 1', 'latitude' => 53.5461, 'longitude' => -113.4938]);
+
+        foreach ([[$on, 1], [$on, 2], [$off, 30], [$other, 1]] as [$user, $minutes]) {
+            UserLocation::create(['user_id' => $user->id, 'latitude' => 53.5461, 'longitude' => -113.4938, 'recorded_at' => now()->subMinutes($minutes)]);
+        }
+
+        $this->actingAs($admin)->get(route('admin.crews.index'))->assertOk()
+            ->assertSee('Live location of Night Patrol, 1 online')->assertSee('Live location of Empty, 0 online');
+        $this->getJson(route('admin.locations.crews'))->assertOk()->assertExactJson(['counts' => [(string) $crew->id => 1]]);
+
+        $this->get(route('admin.locations.index', ['crew' => $crew->id]))->assertOk()->assertSee('Night Patrol')->assertSee('Back to crews');
+        $data = $this->getJson(route('admin.locations.data', ['crew' => $crew->id]))->assertOk()->assertJsonPath('online', 1)
+            ->assertJsonPath('users.0.location.place', 'At Plant 1')->json('users');
+        $this->assertSame(['Arslan', 'Bilal'], array_column($data, 'name'));
+        $this->assertCount(0, $this->getJson(route('admin.locations.data', ['crew' => $empty->id]))->json('users'));
+        $this->getJson(route('admin.locations.data', ['crew' => 9999]))->assertNotFound();
+
+        // Without the live locations permission there is no button and no counts
+        $staff = User::factory()->create(['role' => 'staff', 'permissions' => ['crews.view']]);
+        $this->actingAs($staff)->get(route('admin.crews.index'))->assertOk()->assertDontSee('Live location of');
+        $this->getJson(route('admin.locations.crews'))->assertForbidden();
+
+        // "Own data" for crews: somebody else's crew stays hidden on the map too
+        $own = User::factory()->create(['role' => 'staff', 'permissions' => ['crews.view', 'locations.view'], 'data_scope' => ['crews' => 'own']]);
+        $this->actingAs($own)->getJson(route('admin.locations.data', ['crew' => $crew->id]))->assertNotFound();
+        $this->getJson(route('admin.locations.crews'))->assertOk()->assertExactJson(['counts' => []]);
     }
 }

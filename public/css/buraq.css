@@ -720,3 +720,8 @@ input[type="file"].input::file-selector-button:hover { filter: brightness(1.1); 
 .auth-side .brand-logo.is-full img { height: 104px; }
 .l-nav .brand-logo.is-full { padding: 4px 9px; border-radius: 11px; }
 .l-nav .brand-logo.is-full img { height: 44px; }
+
+/* Live location button of a crew, with the number of people online on its corner */
+.btn-live { position: relative; }
+.live-count { position: absolute; top: -7px; right: -7px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: grid; place-items: center; font-size: 11px; line-height: 1; font-weight: 700; background: var(--surface-solid); color: var(--text-muted); border: 1px solid var(--border-strong); }
+.btn-live.has-online .live-count { background: #15803d; border-color: #15803d; color: #fff; }
