@@ -64,6 +64,30 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
     Route::resource('companies', Admin\CompanyController::class)->only('show')->middleware('can:companies.view');
 
     // Sites
+    Route::resource('runsheets', Admin\RunsheetController::class)->only('index')->middleware('can:runsheets.view');
+    Route::resource('runsheets', Admin\RunsheetController::class)->only(['create', 'store'])->middleware('can:runsheets.create');
+    Route::resource('runsheets', Admin\RunsheetController::class)->only('show')->middleware('can:runsheets.view');
+    Route::resource('runsheets', Admin\RunsheetController::class)->only(['edit', 'update'])->middleware('can:runsheets.edit');
+    Route::resource('runsheets', Admin\RunsheetController::class)->only('destroy')->middleware('can:runsheets.delete');
+    Route::middleware('can:attendance.view')->group(function () {
+        Route::get('attendance', [Admin\AttendanceController::class, 'index'])->name('attendance.index');
+        Route::get('attendance/{attendance}/image/{which}', [Admin\AttendanceController::class, 'image'])->whereIn('which', ['in', 'out'])->name('attendance.image');
+    });
+    Route::middleware('can:attendance.edit')->group(function () {
+        Route::get('attendance/{attendance}/edit', [Admin\AttendanceController::class, 'edit'])->name('attendance.edit');
+        Route::put('attendance/{attendance}', [Admin\AttendanceController::class, 'update'])->name('attendance.update');
+    });
+    Route::delete('attendance/{attendance}', [Admin\AttendanceController::class, 'destroy'])->middleware('can:attendance.delete')->name('attendance.destroy');
+
+    Route::middleware('can:shifts.view')->group(function () {
+        Route::get('crews/{crew}/shifts', [Admin\CrewShiftController::class, 'show'])->name('crews.shifts');
+        Route::put('crews/{crew}/shifts', [Admin\CrewShiftController::class, 'update'])->name('crews.shifts.update');
+    });
+    Route::resource('crews', Admin\CrewController::class)->only('index')->middleware('can:crews.view');
+    Route::resource('crews', Admin\CrewController::class)->only(['create', 'store'])->middleware('can:crews.create');
+    Route::resource('crews', Admin\CrewController::class)->only('show')->middleware('can:crews.view');
+    Route::resource('crews', Admin\CrewController::class)->only(['edit', 'update'])->middleware('can:crews.edit');
+    Route::resource('crews', Admin\CrewController::class)->only('destroy')->middleware('can:crews.delete');
     Route::resource('sites', Admin\SiteController::class)->only('index')->middleware('can:sites.view');
     Route::resource('sites', Admin\SiteController::class)->only(['create', 'store'])->middleware('can:sites.create');
     Route::resource('sites', Admin\SiteController::class)->only(['edit', 'update'])->middleware('can:sites.edit');
@@ -123,6 +147,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
     });
 
     Route::middleware('can:settings.company')->group(function () {
+        Route::get('settings/timezone', [Admin\SettingsController::class, 'timezone'])->name('settings.timezone');
+        Route::put('settings/timezone', [Admin\SettingsController::class, 'updateTimezone'])->name('settings.timezone.update');
         Route::get('settings/company', [Admin\SettingsController::class, 'company'])->name('settings.company');
         Route::put('settings/company', [Admin\SettingsController::class, 'updateCompany'])->name('settings.company.update');
     });

@@ -19,7 +19,7 @@
     </div>
 </div>
 
-<form method="POST" action="{{ $editing ? route('admin.'.$module.'.update', $item) : route('admin.'.$module.'.store') }}" id="builder" style="max-width:920px">
+<form method="POST" action="{{ $editing ? route('admin.'.$module.'.update', $item) : route('admin.'.$module.'.store') }}" id="builder">
     @csrf @if ($editing) @method('PUT') @endif
     <input type="hidden" name="kind" value="{{ $kind }}">
 

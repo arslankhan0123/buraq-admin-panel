@@ -13,11 +13,11 @@
         @can($module.'.edit')<a href="{{ route('admin.'.$module.'.edit', $item) }}" class="btn"><x-icon name="edit" /> Edit {{ $item->isReport() ? 'report' : 'form' }}</a>@endcan
     </div>
 </div>
-@unless ($item->isActive())<div class="alert alert-warning" style="max-width:860px;margin-bottom:16px">This {{ $item->isReport() ? 'report' : 'form' }} is inactive, so only people who can edit forms see it. Nobody can submit it.</div>@endunless
-@if ($item->needs_approval)<div class="alert alert-info" style="max-width:860px"><x-icon name="info" /><span>Your request is sent for approval.</span></div>@endif
-<form method="POST" action="{{ route('admin.'.$module.'.submit', $item) }}" class="card" style="max-width:860px" enctype="multipart/form-data">
+@unless ($item->isActive())<div class="alert alert-warning" style="margin-bottom:16px">This {{ $item->isReport() ? 'report' : 'form' }} is inactive, so only people who can edit forms see it. Nobody can submit it.</div>@endunless
+@if ($item->needs_approval)<div class="alert alert-info"><x-icon name="info" /><span>Your request is sent for approval.</span></div>@endif
+<form method="POST" action="{{ route('admin.'.$module.'.submit', $item) }}" class="card" enctype="multipart/form-data">
     @csrf
-    <div class="card-body form-grid">
+    <div class="card-body form-grid wide">
         @foreach ($item->userFields() as $field)
             @include('admin.builder._input', ['field' => $field, 'name' => 'data['.$field->key.']', 'value' => old('data.'.$field->key)])
         @endforeach
@@ -27,7 +27,7 @@
     </div>
 </form>
 @if ($mine->isNotEmpty())
-<div class="card" style="max-width:860px;margin-top:18px">
+<div class="card" style="margin-top:18px">
     <div class="card-body" style="padding-bottom:6px"><h3 style="margin:0">Your latest requests</h3></div>
     <div class="table-wrap">
         <table class="table">

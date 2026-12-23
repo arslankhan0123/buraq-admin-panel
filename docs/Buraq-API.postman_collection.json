@@ -60,7 +60,7 @@
                 "description": "Sign in with the email and password of a panel user.\n\nOn success the token is saved automatically to the `token` collection variable.\n\nErrors: 401 invalid_credentials, 403 user_inactive, 422 validation, 429 too_many_attempts.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"email\": \"sara@acme.com\",\n  \"password\": \"secret-password\",\n  \"device_name\": \"Postman\"\n}",
+                  "raw": "{\n  \"email\": \"arslan.devsspace@gmail.com\",\n  \"password\": \"arslan.devsspace@gmail.com\",\n  \"device_name\": \"Postman\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -527,6 +527,165 @@
                   ]
                 },
                 "description": "One site with its company."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Shifts",
+          "item": [
+            {
+              "name": "Current Shift",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/shifts/current",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "shifts",
+                    "current"
+                  ]
+                },
+                "description": "The shift(s) of the signed-in user's crew running right now (night shifts that started yesterday included) and the next shift."
+              },
+              "response": []
+            },
+            {
+              "name": "List Shifts (this week)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/shifts",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "shifts"
+                  ]
+                },
+                "description": "The shifts of the user's crew for the current week (Monday to Sunday, from the system timezone). No parameters."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Attendance",
+          "item": [
+            {
+              "name": "Clock In",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "shift_id",
+                      "value": "12",
+                      "type": "text",
+                      "description": "Id of the shift (from List Shifts / Current Shift)."
+                    },
+                    {
+                      "key": "latitude",
+                      "value": "24.8607",
+                      "type": "text"
+                    },
+                    {
+                      "key": "longitude",
+                      "value": "67.0011",
+                      "type": "text"
+                    },
+                    {
+                      "key": "image",
+                      "type": "file",
+                      "src": [],
+                      "description": "Selfie (jpg/png, up to 5 MB). Optional."
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{base_url}}/attendance/clock-in",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "attendance",
+                    "clock-in"
+                  ]
+                },
+                "description": "Allowed from 15 minutes before the shift starts until it ends. Send the shift_id, the place and (optionally) a selfie. Response includes the shift with its new attendance state. You must be within 100 m of a site of the shift (site latitude/longitude are set in the admin panel); otherwise the error code is outside_site_radius."
+              },
+              "response": []
+            },
+            {
+              "name": "Clock Out",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "shift_id",
+                      "value": "12",
+                      "type": "text",
+                      "description": "Id of the shift (from List Shifts / Current Shift)."
+                    },
+                    {
+                      "key": "latitude",
+                      "value": "24.8607",
+                      "type": "text"
+                    },
+                    {
+                      "key": "longitude",
+                      "value": "67.0011",
+                      "type": "text"
+                    },
+                    {
+                      "key": "image",
+                      "type": "file",
+                      "src": [],
+                      "description": "Selfie (jpg/png, up to 5 MB). Optional."
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{base_url}}/attendance/clock-out",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "attendance",
+                    "clock-out"
+                  ]
+                },
+                "description": "Finishes a shift the user clocked in to (allowed even after the shift time is over). You must be within 100 m of a site of the shift (site latitude/longitude are set in the admin panel); otherwise the error code is outside_site_radius."
               },
               "response": []
             }

@@ -3,6 +3,9 @@
     @can('settings.company')
         <a href="{{ route('admin.settings.company') }}" class="{{ request()->routeIs('admin.settings.company*') ? 'active' : '' }}">Company details</a>
     @endcan
+    @can('settings.company')
+        <a href="{{ route('admin.settings.timezone') }}" class="{{ request()->routeIs('admin.settings.timezone*') ? 'active' : '' }}">Timezone</a>
+    @endcan
     @can('settings.smtp')
         <a href="{{ route('admin.settings.smtp') }}" class="{{ request()->routeIs('admin.settings.smtp*') ? 'active' : '' }}">Email (SMTP)</a>
     @endcan

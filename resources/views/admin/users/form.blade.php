@@ -16,7 +16,7 @@
         <h1>{{ $editing ? 'Edit user' : 'Add a user' }}</h1>
     </div>
 </div>
-<form method="POST" action="{{ $editing ? route('admin.users.update', $user) : route('admin.users.store') }}" class="card" style="max-width:860px" id="user-form">
+<form method="POST" action="{{ $editing ? route('admin.users.update', $user) : route('admin.users.store') }}" class="card" id="user-form">
     @csrf @if ($editing) @method('PUT') @endif
 
     <div class="card-body" style="padding-bottom:0">
@@ -27,7 +27,7 @@
     </div>
 
     <div data-panel="details">
-        <div class="card-body form-grid">
+        <div class="card-body form-grid wide">
             <x-field name="name" label="Full name" :value="$user->name" required />
             <x-field name="email" type="email" label="Email (login)" :value="$user->email" required />
             <x-field name="phone" label="Phone" :value="$user->phone" />
@@ -77,6 +77,30 @@
                                 </label>
                             @endforeach
                         </div>
+                        @if ($module === 'shifts')
+                            @php
+                                $mineW = $me->shiftWeeks();
+                                $steps = [0 => 'Not allowed', 1 => '1 week', 2 => '2 weeks', 3 => '3 weeks', 4 => '4 weeks', 8 => '8 weeks', 12 => '12 weeks', 26 => '26 weeks', 52 => '52 weeks'];
+                            @endphp
+                            <div class="perm-weeks">
+                                @foreach (['prev' => 'Previous weeks', 'next' => 'Next weeks'] as $k => $lab)
+                                    @php
+                                        $now = old("shift_weeks.{$k}", $user->shift_weeks[$k] ?? '');
+                                        $max = $mineW[$k];
+                                    @endphp
+                                    <div>
+                                        <label for="weeks_{{ $k }}"><x-icon name="calendar" /> {{ $lab }}</label>
+                                        <select id="weeks_{{ $k }}" class="select" name="shift_weeks[{{ $k }}]">
+                                            @foreach ($steps as $n => $l)
+                                                @continue($max !== null && $n > $max)
+                                                <option value="{{ $n }}" @selected((string) $now === (string) $n)>{{ $l }}</option>
+                                            @endforeach
+                                            @if ($max === null)<option value="" @selected($now === '' || $now === null)>Unlimited</option>@endif
+                                        </select>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
                         @if (isset(\App\Models\User::DATA_SCOPES[$module]))
                             @php
                                 $scopeNow = old("data_scope.{$module}", $user->data_scope[$module] ?? 'all');

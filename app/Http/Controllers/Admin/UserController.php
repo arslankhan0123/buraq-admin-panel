@@ -162,6 +162,19 @@ class UserController extends Controller
         }
         $data['data_scope'] = $data['role'] === User::ROLE_MASTER ? null : $scope;
 
+        // Weeks of shifts a user may go back / ahead; "unlimited" (null) unless the person granting is limited too.
+        $weeks = [];
+        $mine = $actor->shiftWeeks();
+        foreach (['prev', 'next'] as $k) {
+            $raw = $request->input("shift_weeks.{$k}");
+            $wanted = is_numeric($raw) ? max(0, min(520, (int) $raw)) : null;
+            if ($mine[$k] !== null) {
+                $wanted = $wanted === null ? $mine[$k] : min($wanted, $mine[$k]);
+            }
+            $weeks[$k] = $wanted;
+        }
+        $data['shift_weeks'] = $data['role'] === User::ROLE_MASTER ? null : $weeks;
+
         return $data;
     }
 

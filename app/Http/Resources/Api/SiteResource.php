@@ -21,6 +21,8 @@ class SiteResource extends JsonResource
             'code' => $this->code,
             'address' => $this->address,
             'city' => $this->city,
+            'latitude' => $this->latitude,
+            'longitude' => $this->longitude,
             'contact_person' => $this->contact_person,
             'contact_phone' => $this->contact_phone,
             'status' => $this->status,

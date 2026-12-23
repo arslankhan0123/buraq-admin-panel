@@ -95,6 +95,8 @@ class SiteController extends Controller
             'code' => ['nullable', 'string', 'max:40'],
             'address' => ['nullable', 'string', 'max:255'],
             'city' => ['nullable', 'string', 'max:80'],
+            'latitude' => ['nullable', 'required_with:longitude', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:-180,180'],
             'contact_person' => ['nullable', 'string', 'max:120'],
             'contact_phone' => ['nullable', 'string', 'max:40'],
             'status' => ['required', Rule::in(['active', 'inactive'])],

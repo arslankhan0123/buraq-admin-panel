@@ -24,7 +24,7 @@ class ApiDocs
     protected static function site(): array
     {
         return ['id' => 5, 'company_id' => 1, 'company' => ['id' => 1, 'name' => 'Acme Steel'], 'name' => 'Plant 1', 'code' => 'P1', 'address' => 'Kot Lakhpat',
-            'city' => 'Lahore', 'contact_person' => 'Ali', 'contact_phone' => '+92 300 0000000', 'status' => 'active', 'created_at' => '2026-12-01T10:00:00+05:00'];
+            'city' => 'Lahore', 'latitude' => 31.5204, 'longitude' => 74.3587, 'contact_person' => 'Ali', 'contact_phone' => '+92 300 0000000', 'status' => 'active', 'created_at' => '2026-12-01T10:00:00+05:00'];
     }
 
     protected static function company(): array
@@ -36,6 +36,23 @@ class ApiDocs
     protected static function location(): array
     {
         return ['id' => 42, 'latitude' => 31.5204, 'longitude' => 74.3587, 'accuracy' => 8.5, 'speed' => 0, 'heading' => null, 'battery' => 80, 'recorded_at' => '2026-12-20T07:02:11+05:00'];
+    }
+
+    protected static function attendance(): array
+    {
+        return ['status' => 'not_clocked_in', 'next_action' => 'clock_in', 'message' => 'Clock in', 'can_clock_in' => true, 'can_clock_out' => false,
+            'clock_in_opens_at' => '2026-12-24T19:45:00+05:00', 'clock_in_at' => null, 'clock_out_at' => null, 'worked_minutes' => null, 'radius_meters' => 100];
+    }
+
+    protected static function shift(string $status = 'active'): array
+    {
+        return ['id' => 12, 'name' => 'Regular Shift (Thursday Route A)', 'type' => 'runsheet', 'date' => '2026-12-24', 'end_date' => '2026-12-25',
+            'start_time' => '20:00', 'end_time' => '06:00', 'start_at' => '2026-12-24T20:00:00+05:00', 'end_at' => '2026-12-25T06:00:00+05:00',
+            'is_overnight' => true, 'duration_minutes' => 600, 'status' => $status,
+            'attendance' => self::attendance(), 'minutes_left' => $status === 'active' ? 240 : null, 'starts_in_minutes' => $status === 'upcoming' ? 180 : null,
+            'runsheet' => ['id' => 3, 'name' => 'Route A', 'notes' => null, 'tours' => [
+                ['tour_name' => 'Thursday round', 'start_time' => '20:00', 'end_time' => '23:00', 'site' => ['id' => 5, 'name' => 'Plant 1', 'address' => 'Kot Lakhpat', 'latitude' => 24.8607343, 'longitude' => 67.0011364]],
+            ]]];
     }
 
     protected static function pagination(int $total = 1): array
@@ -203,6 +220,58 @@ class ApiDocs
                         'description' => 'One site.', 'params' => [self::p('id', 'path', 'integer', true, 'Site id.')],
                         'response' => self::ok('Site fetched.', ['site' => self::site()]),
                         'errors' => [$auth401, $notFound],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'Shifts',
+                'intro' => 'The weekly shifts of the crew the signed-in user belongs to. A shift belongs to the day it starts on. When its end time is not after its start time it is a night shift and ends the next day: date 2026-12-24 with 20:00 to 06:00 ends on end_date 2026-12-25 and is still "active" at 02:00 on the 25th. start_at and end_at carry the timezone offset (the system timezone from Settings → Timezone). The tours listed are those of the runsheet for the day the shift starts on. Every shift carries an attendance block that tells the app which button to show: next_action clock_in (status not_clocked_in; can_clock_in becomes true 15 minutes before the shift starts, message says when it opens), clock_out (status clocked_in) or completed (clocked in and out). A shift that ended without a clock-in has status missed and next_action null.',
+                'endpoints' => [
+                    [
+                        'title' => 'Current shift', 'method' => 'GET', 'path' => 'shifts/current', 'auth' => true,
+                        'description' => 'What the user should be working on right now: every shift of their crew that is running at this moment (night shifts that started yesterday included) and the next one that will start. crew is null when the user is in no crew. needs_clock_out lists shifts that already ended but the user clocked in and never clocked out, so the app can still offer Clock out.',
+                        'params' => [],
+                        'response' => self::ok('Active shift fetched.', ['crew' => ['id' => 2, 'title' => 'Night Patrol', 'description' => null], 'now' => '2026-12-25T02:00:00+05:00', 'timezone' => 'Asia/Karachi', 'active' => [self::shift('active')], 'needs_clock_out' => [], 'next' => self::shift('upcoming')]),
+                        'errors' => [$auth401, $inactive],
+                    ],
+                    [
+                        'title' => 'List shifts (this week)', 'method' => 'GET', 'path' => 'shifts', 'auth' => true,
+                        'description' => 'The shifts of the user\'s crew for the current week, Monday to Sunday, worked out on the server from the system timezone (Settings → Timezone). No parameters. Oldest first; each has a status: upcoming, active or ended. A night shift that starts on Sunday and ends on Monday belongs to the week it starts in.',
+                        'params' => [],
+                        'response' => self::ok('Shifts fetched.', ['count' => 1, 'shifts' => [self::shift('upcoming')], 'crew' => ['id' => 2, 'title' => 'Night Patrol', 'description' => null], 'week_start' => '2026-12-21', 'week_end' => '2026-12-27', 'timezone' => 'Asia/Karachi']),
+                        'errors' => [$auth401, $inactive],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'Attendance',
+                'intro' => 'Clock in and out of a shift of your crew with a selfie and the place. Both calls are multipart/form-data. Clock-in works from 15 minutes before the shift starts until it ends; earlier or later is refused with a message. Clock-out works after clock-in, even once the shift time is over. Both calls also check the place: the user must be within 100 m of a site of the shift (the sites of that day\'s runsheet tours; set the site latitude and longitude in the admin panel). Farther away is refused with outside_site_radius and the distance. If none of the shift\'s sites has coordinates yet the place is not checked. The response returns the shift again with its updated attendance block, so the app can switch the button. Hours (day and night shifts apart) are worked out in the admin panel under Attendance.',
+                'endpoints' => [
+                    [
+                        'title' => 'Clock in', 'method' => 'POST', 'path' => 'attendance/clock-in', 'auth' => true,
+                        'description' => 'Starts the attendance of a shift of the user\'s crew.',
+                        'params' => [
+                            self::p('shift_id', 'body', 'integer', true, 'Id of the shift (from /shifts or /shifts/current).'),
+                            self::p('latitude', 'body', 'number', true, 'Where the user is. Must be within 100 m of a site of the shift.'),
+                            self::p('longitude', 'body', 'number', true, 'Where the user is. Must be within 100 m of a site of the shift.'),
+                            self::p('image', 'body', 'file', false, 'Selfie, jpg or png, up to 5 MB.'),
+                        ],
+                        'body' => ['shift_id' => 12, 'latitude' => 24.8607, 'longitude' => 67.0011],
+                        'response' => self::ok('Clock-in successful.', ['attendance' => ['id' => 4, 'shift_id' => 12, 'status' => 'active', 'clock_in_at' => '2026-12-24T19:50:00+05:00', 'clock_out_at' => null, 'worked_minutes' => null, 'has_clock_in_image' => true, 'has_clock_out_image' => false], 'shift' => self::shift('active')]),
+                        'errors' => [$auth401, [403, 'not_your_shift', 'The shift is not one of your crew'], [422, 'clock_in_too_early', 'More than 15 minutes before the shift starts. The message says when it opens'], [422, 'shift_ended', 'The shift is over'], [422, 'outside_site_radius', 'More than 100 m from the sites of the shift. The message says how far'], [422, 'already_clocked_in', 'Already clocked in'], [422, 'already_completed', 'Shift already completed'], [422, 'validation_failed', 'Missing or invalid input']],
+                    ],
+                    [
+                        'title' => 'Clock out', 'method' => 'POST', 'path' => 'attendance/clock-out', 'auth' => true,
+                        'description' => 'Finishes the attendance of a shift the user clocked in to.',
+                        'params' => [
+                            self::p('shift_id', 'body', 'integer', true, 'Id of the shift.'),
+                            self::p('latitude', 'body', 'number', true, 'Where the user is. Must be within 100 m of a site of the shift.'),
+                            self::p('longitude', 'body', 'number', true, 'Where the user is. Must be within 100 m of a site of the shift.'),
+                            self::p('image', 'body', 'file', false, 'Selfie, jpg or png, up to 5 MB.'),
+                        ],
+                        'body' => ['shift_id' => 12, 'latitude' => 24.8607, 'longitude' => 67.0011],
+                        'response' => self::ok('Clock-out successful.', ['attendance' => ['id' => 4, 'shift_id' => 12, 'status' => 'completed', 'clock_in_at' => '2026-12-24T19:50:00+05:00', 'clock_out_at' => '2026-12-25T06:00:00+05:00', 'worked_minutes' => 610, 'has_clock_in_image' => true, 'has_clock_out_image' => true], 'shift' => self::shift('ended')]),
+                        'errors' => [$auth401, [403, 'not_your_shift', 'The shift is not one of your crew'], [422, 'not_clocked_in', 'No clock-in for this shift yet'], [422, 'outside_site_radius', 'More than 100 m from the sites of the shift. The message says how far'], [422, 'already_completed', 'Already clocked out'], [422, 'validation_failed', 'Missing or invalid input']],
                     ],
                 ],
             ],

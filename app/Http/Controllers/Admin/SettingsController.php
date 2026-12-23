@@ -7,6 +7,7 @@ use App\Mail\SmtpTestMail;
 use App\Models\Setting;
 use App\Support\AppMailer;
 use App\Support\CompanyProfile;
+use App\Support\SystemTimezone;
 use App\Support\Maintenance;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -115,6 +116,27 @@ class SettingsController extends Controller
         CompanyProfile::forget();
 
         return redirect()->route('admin.settings.company')->with('success', 'Company details saved.');
+    }
+
+    public function timezone(): View
+    {
+        return view('admin.settings.timezone', [
+            'saved' => SystemTimezone::saved(), 'current' => SystemTimezone::current(), 'default' => SystemTimezone::envDefault(), 'options' => SystemTimezone::options(),
+        ]);
+    }
+
+    public function updateTimezone(Request $request): RedirectResponse
+    {
+        if ($request->boolean('reset')) {
+            Setting::query()->where('key', SystemTimezone::KEY)->delete();
+
+            return redirect()->route('admin.settings.timezone')->with('success', 'Timezone reset to the default ('.SystemTimezone::envDefault().').');
+        }
+
+        $data = $request->validate(['timezone' => ['required', 'string', fn ($a, $v, $fail) => SystemTimezone::isValid($v) ?: $fail('Choose a timezone from the list.')]]);
+        Setting::put(SystemTimezone::KEY, $data['timezone']);
+
+        return redirect()->route('admin.settings.timezone')->with('success', 'Timezone saved: '.$data['timezone'].'.');
     }
 
     public function maintenance(): View
