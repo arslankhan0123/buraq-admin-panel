@@ -116,6 +116,33 @@ class ApiDocs
                         'errors' => [$auth401, [422, 'validation_failed', 'Invalid or already used email']],
                     ],
                     [
+                        'title' => 'Get profile form', 'method' => 'GET', 'path' => 'profile/form', 'auth' => true,
+                        'description' => 'The employee profile (personal, emergency, banking, licences...) as a dynamic form. Every field carries the saved value, or null when nothing is stored. Fields with editable false are read only. New database columns appear automatically.',
+                        'params' => [],
+                        'response' => self::ok('Profile form fetched.', ['form' => [
+                            'user_id' => 7, 'completion' => 13, 'filled_fields' => 2, 'missing_fields' => 40,
+                            'sections' => [[
+                                'key' => 'personal', 'title' => 'Personal & contact details', 'hint' => null, 'editable' => true,
+                                'fields' => [
+                                    ['key' => 'first_name', 'label' => 'First name', 'type' => 'text', 'required' => false, 'editable' => true, 'options' => null, 'hint' => null, 'detected' => false, 'value' => 'Sara', 'filled' => true],
+                                    ['key' => 'dob', 'label' => 'Date of birth', 'type' => 'date', 'required' => false, 'editable' => true, 'options' => null, 'hint' => null, 'detected' => false, 'value' => null, 'filled' => false],
+                                ],
+                            ]],
+                        ]]),
+                        'errors' => [$auth401, $inactive],
+                    ],
+                    [
+                        'title' => 'Save profile form', 'method' => 'POST', 'path' => 'profile/form', 'auth' => true,
+                        'description' => 'Send only the fields to save, by key (JSON, or multipart for files). Missing keys are left alone; an empty value clears a field. For a file field send the file under its key, or remove_<key>=1 to delete it. Returns the updated form.',
+                        'params' => [
+                            self::p('<field key>', 'body', 'string', false, 'Any key from GET /profile/form with editable true, e.g. first_name, dob, bank_name.'),
+                            self::p('remove_<key>', 'body', 'boolean', false, 'File fields only: 1 deletes the stored file.'),
+                        ],
+                        'body' => ['first_name' => 'Sara', 'dob' => '1995-04-12', 'city' => 'Lahore'],
+                        'response' => self::ok('Profile saved.', ['form' => ['user_id' => 7, 'completion' => 20, 'sections' => ['...']]]),
+                        'errors' => [$auth401, [422, 'validation_failed', 'A value does not match the field type']],
+                    ],
+                    [
                         'title' => 'Change password', 'method' => 'PUT', 'path' => 'profile/password', 'auth' => true,
                         'description' => 'Changes the password and signs out every other device (the current one stays signed in).',
                         'params' => [

@@ -32,6 +32,7 @@
                     <td><span class="badge {{ $user->status === 'active' ? 'badge-success' : 'badge-muted' }}">{{ ucfirst($user->status) }}</span></td>
                     <td class="muted">{{ $user->last_login_at?->diffForHumans() ?? 'Never' }}</td>
                     <td><div class="actions">
+                        @can('users.profile')@unless ($user->isMasterAdmin())<a href="{{ route('admin.users.profile', $user) }}" class="btn btn-sm btn-icon" title="Employee profile" aria-label="Employee profile"><x-icon name="user" /></a>@endunless @endcan
                         @can('users.edit')@if ($user->canBeManagedBy(auth()->user()))<a href="{{ route('admin.users.edit', $user) }}" class="btn btn-sm btn-icon" title="Edit"><x-icon name="edit" /></a>@endif @endcan
                         @if (! $user->is(auth()->user()) && auth()->user()->can('users.delete') && $user->canBeManagedBy(auth()->user()))
                         <form method="POST" action="{{ route('admin.users.destroy', $user) }}" data-confirm="Delete {{ $user->name }}?">
