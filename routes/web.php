@@ -132,6 +132,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
     Route::middleware('can:locations.view')->prefix('locations')->name('locations.')->group(function () {
         Route::get('/', [Admin\LocationController::class, 'index'])->name('index');
         Route::get('data', [Admin\LocationController::class, 'data'])->name('data');
+        Route::get('crews', [Admin\LocationController::class, 'crews'])->name('crews');
         Route::get('{user}/trail', [Admin\LocationController::class, 'trail'])->whereNumber('user')->name('trail');
     });
 
