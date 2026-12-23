@@ -8,7 +8,7 @@
     $canDelete = auth()->user()->can('attendance.delete');
 @endphp
 <div class="page-head">
-    <div><h1>Attendance</h1><p>Clock-in and clock-out of crew shifts. A night shift counts on the day it starts.</p></div>
+    <div><h1>Attendance</h1><p>{{ $ownOnly ? 'Your own clock-ins and clock-outs.' : 'Clock-in and clock-out of crew shifts.' }} A night shift counts on the day it starts.</p></div>
 </div>
 
 <div class="card">
@@ -21,8 +21,10 @@
             <span class="dim">to</span>
             <input type="date" class="input" name="to" value="{{ request('to', $to->toDateString()) }}" style="max-width:160px">
         </span>
+        @unless ($ownOnly)
         <select class="select" name="user_id" style="max-width:200px"><option value="">All users</option>@foreach ($users as $u)<option value="{{ $u->id }}" @selected(request('user_id') == $u->id)>{{ $u->name }}</option>@endforeach</select>
         <select class="select" name="crew_id" style="max-width:180px"><option value="">All crews</option>@foreach ($crews as $c)<option value="{{ $c->id }}" @selected(request('crew_id') == $c->id)>{{ $c->title }}</option>@endforeach</select>
+        @endunless
         <select class="select" name="status" style="max-width:190px"><option value="">All records</option><option value="active" @selected(request('status') === 'active')>Clocked in (not out)</option><option value="completed" @selected(request('status') === 'completed')>Completed</option></select>
         <button class="btn">Filter</button>
         <span class="dim sm" style="margin-left:auto">{{ $from->format('d M Y') }} – {{ $to->format('d M Y') }}</span>

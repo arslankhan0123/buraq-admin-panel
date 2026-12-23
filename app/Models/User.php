@@ -58,6 +58,7 @@ class User extends Authenticatable
         'sites' => ['all' => 'All sites', 'own' => 'Only sites I added'],
         'runsheets' => ['all' => 'All runsheets', 'own' => 'Only runsheets I added'],
         'crews' => ['all' => 'All crews', 'own' => 'Only crews I added'],
+        'attendance' => ['all' => 'Everyone\'s attendance', 'own' => 'Only my own attendance'],
         'shifts' => ['all' => 'All shifts', 'own' => 'Only shifts I added'],
         'locations' => ['all' => 'Everyone\'s location', 'own' => 'Only my own location'],
         'forms' => ['all' => 'All answers', 'own' => 'Only answers I submitted'],
@@ -171,6 +172,7 @@ class User extends Authenticatable
 
         return match ($module) {
             'users' => $query->where(fn ($q) => $q->where('users.id', $this->id)->orWhere('users.created_by', $this->id)),
+            'attendance' => $query->where($query->getModel()->getTable().'.user_id', $this->id),
             default => $query->where($query->getModel()->getTable().'.created_by', $this->id),
         };
     }
@@ -182,9 +184,11 @@ class User extends Authenticatable
             return true;
         }
 
-        return $module === 'users'
-            ? $record->getKey() === $this->id || $record->created_by === $this->id
-            : $record->created_by === $this->id;
+        return match ($module) {
+            'users' => $record->getKey() === $this->id || $record->created_by === $this->id,
+            'attendance' => (int) $record->user_id === $this->id,
+            default => $record->created_by === $this->id,
+        };
     }
 
     /** @return list<string> every permission this user has (all of them for a master admin) */

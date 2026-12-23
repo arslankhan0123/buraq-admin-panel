@@ -122,4 +122,34 @@ class AttendancePanelTest extends TestCase
         $this->actingAs($this->admin)->get(route('admin.attendance.index'))->assertOk()
             ->assertSee('<option value="today" selected>', false)->assertSee('<details class="card acc"', false);
     }
+
+    public function test_own_data_access_shows_only_my_attendance(): void
+    {
+        $mine = $this->work($this->ali, '2026-12-23', '08:00', '16:00', '2026-12-23 08:00', '2026-12-23 16:00');
+        $theirs = $this->work($this->bilal, '2026-12-23', '08:00', '16:00', '2026-12-23 08:00', '2026-12-23 12:00');
+        Storage::put('in.jpg', 'img');
+        ShiftAttendance::query()->update(['clock_in_image' => 'in.jpg']);
+        $this->ali->update(['permissions' => ['attendance.view', 'attendance.edit', 'attendance.delete'], 'data_scope' => ['attendance' => 'own']]);
+
+        // even when the URL asks for somebody else
+        $this->actingAs($this->ali->fresh())->get(route('admin.attendance.index', ['range' => 'current_week', 'user_id' => $this->bilal->id]))
+            ->assertOk()->assertSee('Ali')->assertDontSee('Bilal')->assertDontSee('name="user_id"', false)->assertDontSee('name="crew_id"', false)
+            ->assertViewHas('summary', fn ($s) => $s['rows']->count() === 1 && $s['totals']['total'] === 480);
+        $this->get(route('admin.attendance.image', [$mine, 'in']))->assertOk();
+        $this->get(route('admin.attendance.image', [$theirs, 'in']))->assertNotFound();
+        $this->get(route('admin.attendance.edit', $theirs))->assertNotFound();
+        $this->put(route('admin.attendance.update', $theirs), ['manual_adjustment' => 5])->assertNotFound();
+        $this->delete(route('admin.attendance.destroy', $theirs))->assertNotFound();
+
+        $this->ali->update(['data_scope' => ['attendance' => 'all']]);
+        $this->actingAs($this->ali->fresh())->get(route('admin.attendance.index', ['range' => 'current_week']))->assertOk()->assertSee('Bilal')->assertSee('name="user_id"', false);
+    }
+
+    public function test_attendance_data_access_is_saved_from_the_user_form(): void
+    {
+        $this->actingAs($this->admin)->get(route('admin.users.edit', $this->ali))->assertOk()->assertSee('name="data_scope[attendance]"', false)->assertSee('Only my own attendance');
+        $this->put(route('admin.users.update', $this->ali), ['name' => 'Ali', 'email' => $this->ali->email, 'role' => $this->ali->role, 'status' => 'active',
+            'permissions' => ['attendance.view'], 'data_scope' => ['attendance' => 'own']])->assertSessionHasNoErrors();
+        $this->assertTrue($this->ali->fresh()->ownsOnly('attendance'));
+    }
 }
