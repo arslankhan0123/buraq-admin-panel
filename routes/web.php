@@ -137,6 +137,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
     });
 
     Route::middleware('can:settings.company')->group(function () {
+        Route::get('settings/timezone', [Admin\SettingsController::class, 'timezone'])->name('settings.timezone');
+        Route::put('settings/timezone', [Admin\SettingsController::class, 'updateTimezone'])->name('settings.timezone.update');
         Route::get('settings/company', [Admin\SettingsController::class, 'company'])->name('settings.company');
         Route::put('settings/company', [Admin\SettingsController::class, 'updateCompany'])->name('settings.company.update');
     });

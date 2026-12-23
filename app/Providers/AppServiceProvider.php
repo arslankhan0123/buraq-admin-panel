@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Support\SystemTimezone;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -18,6 +19,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Paginator::defaultView('partials.pagination');
+
+        // The system timezone saved in Settings → Timezone (else APP_TIMEZONE, else America/Edmonton).
+        SystemTimezone::apply();
 
         // Commands that wipe or roll back the database (migrate:fresh, migrate:refresh, migrate:reset,
         // migrate:rollback, db:wipe) are blocked, so live data can't be lost by a slip of the keyboard.

@@ -43,6 +43,9 @@ Route::name('api.')->group(function () {
         Route::get('reports/{id}/submissions', [Api\FormController::class, 'myReportSubmissions'])->whereNumber('id')->name('reports.submissions');
         Route::get('reports/{id}/run', [Api\FormController::class, 'run'])->whereNumber('id')->name('reports.run');
 
+        Route::get('shifts', [Api\ShiftController::class, 'index'])->name('shifts.index');
+        Route::get('shifts/current', [Api\ShiftController::class, 'current'])->name('shifts.current');
+
         Route::post('location', [Api\LocationController::class, 'store'])->name('location.store');
         Route::post('location/batch', [Api\LocationController::class, 'batch'])->name('location.batch');
         Route::get('location/latest', [Api\LocationController::class, 'latest'])->name('location.latest');

@@ -38,6 +38,16 @@ class ApiDocs
         return ['id' => 42, 'latitude' => 31.5204, 'longitude' => 74.3587, 'accuracy' => 8.5, 'speed' => 0, 'heading' => null, 'battery' => 80, 'recorded_at' => '2026-12-20T07:02:11+05:00'];
     }
 
+    protected static function shift(string $status = 'active'): array
+    {
+        return ['id' => 12, 'name' => 'Regular Shift (Thursday Route A)', 'type' => 'runsheet', 'date' => '2026-12-24', 'end_date' => '2026-12-25',
+            'start_time' => '20:00', 'end_time' => '06:00', 'start_at' => '2026-12-24T20:00:00+05:00', 'end_at' => '2026-12-25T06:00:00+05:00',
+            'is_overnight' => true, 'duration_minutes' => 600, 'status' => $status, 'minutes_left' => $status === 'active' ? 240 : null, 'starts_in_minutes' => $status === 'upcoming' ? 180 : null,
+            'runsheet' => ['id' => 3, 'name' => 'Route A', 'notes' => null, 'tours' => [
+                ['tour_name' => 'Thursday round', 'start_time' => '20:00', 'end_time' => '23:00', 'site' => ['id' => 5, 'name' => 'Plant 1', 'address' => 'Kot Lakhpat']],
+            ]]];
+    }
+
     protected static function pagination(int $total = 1): array
     {
         return ['current_page' => 1, 'last_page' => 1, 'per_page' => 20, 'total' => $total];
@@ -203,6 +213,26 @@ class ApiDocs
                         'description' => 'One site.', 'params' => [self::p('id', 'path', 'integer', true, 'Site id.')],
                         'response' => self::ok('Site fetched.', ['site' => self::site()]),
                         'errors' => [$auth401, $notFound],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'Shifts',
+                'intro' => 'The weekly shifts of the crew the signed-in user belongs to. A shift belongs to the day it starts on. When its end time is not after its start time it is a night shift and ends the next day: date 2026-12-24 with 20:00 to 06:00 ends on end_date 2026-12-25 and is still "active" at 02:00 on the 25th. start_at and end_at carry the timezone offset (the system timezone from Settings → Timezone). The tours listed are those of the runsheet for the day the shift starts on.',
+                'endpoints' => [
+                    [
+                        'title' => 'Current shift', 'method' => 'GET', 'path' => 'shifts/current', 'auth' => true,
+                        'description' => 'What the user should be working on right now: every shift of their crew that is running at this moment (night shifts that started yesterday included) and the next one that will start. crew is null when the user is in no crew.',
+                        'params' => [],
+                        'response' => self::ok('Active shift fetched.', ['crew' => ['id' => 2, 'title' => 'Night Patrol', 'description' => null], 'now' => '2026-12-25T02:00:00+05:00', 'timezone' => 'Asia/Karachi', 'active' => [self::shift('active')], 'next' => self::shift('upcoming')]),
+                        'errors' => [$auth401, $inactive],
+                    ],
+                    [
+                        'title' => 'List shifts (this week)', 'method' => 'GET', 'path' => 'shifts', 'auth' => true,
+                        'description' => 'The shifts of the user\'s crew for the current week, Monday to Sunday, worked out on the server from the system timezone (Settings → Timezone). No parameters. Oldest first; each has a status: upcoming, active or ended. A night shift that starts on Sunday and ends on Monday belongs to the week it starts in.',
+                        'params' => [],
+                        'response' => self::ok('Shifts fetched.', ['count' => 1, 'shifts' => [self::shift('upcoming')], 'crew' => ['id' => 2, 'title' => 'Night Patrol', 'description' => null], 'week_start' => '2026-12-21', 'week_end' => '2026-12-27', 'timezone' => 'Asia/Karachi']),
+                        'errors' => [$auth401, $inactive],
                     ],
                 ],
             ],

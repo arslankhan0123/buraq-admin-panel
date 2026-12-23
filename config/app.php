@@ -65,7 +65,8 @@ return [
     |
     */
 
-    'timezone' => 'UTC',
+    // Default timezone; Settings → Timezone overrides it (see App\Support\SystemTimezone).
+    'timezone' => env('APP_TIMEZONE', 'America/Edmonton'),
 
     /*
     |--------------------------------------------------------------------------

@@ -533,6 +533,58 @@
           ]
         },
         {
+          "name": "Shifts",
+          "item": [
+            {
+              "name": "Current Shift",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/shifts/current",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "shifts",
+                    "current"
+                  ]
+                },
+                "description": "The shift(s) of the signed-in user's crew running right now (night shifts that started yesterday included) and the next shift."
+              },
+              "response": []
+            },
+            {
+              "name": "List Shifts (this week)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/shifts",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "shifts"
+                  ]
+                },
+                "description": "The shifts of the user's crew for the current week (Monday to Sunday, from the system timezone). No parameters."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
           "name": "Forms",
           "item": [
             {
