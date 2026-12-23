@@ -32,14 +32,14 @@ class User extends Authenticatable
      * @var array<string, array{label: string, actions: array<string, string>}>
      */
     public const MODULES = [
-        'users' => ['label' => 'Users', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
+        'users' => ['label' => 'Users', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete', 'profile' => 'Employee profile (HR details, documents)']],
         'companies' => ['label' => 'Companies', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
         'sites' => ['label' => 'Sites', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
         'locations' => ['label' => 'Live locations', 'actions' => ['view' => 'View']],
         'forms' => ['label' => 'Forms', 'actions' => ['view' => 'View', 'fill' => 'Fill in', 'submissions' => 'See submissions', 'create' => 'Build', 'edit' => 'Edit', 'delete' => 'Delete']],
         'reports' => ['label' => 'Reports', 'actions' => ['view' => 'View', 'fill' => 'Fill & run', 'submissions' => 'See submissions', 'create' => 'Build', 'edit' => 'Edit', 'delete' => 'Delete']],
         'roles' => ['label' => 'Roles', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
-        'settings' => ['label' => 'Settings', 'actions' => ['company' => 'Company details', 'smtp' => 'Email (SMTP)', 'maintenance' => 'Maintenance commands']],
+        'settings' => ['label' => 'Settings', 'actions' => ['company' => 'Company details', 'smtp' => 'Email (SMTP)', 'maintenance' => 'Maintenance commands', 'hr' => 'HR documents (policies, tax forms)']],
     ];
 
     /**

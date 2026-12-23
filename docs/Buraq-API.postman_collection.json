@@ -201,6 +201,142 @@
               "response": []
             },
             {
+              "name": "Get Profile Form",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/profile/form",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "profile",
+                    "form"
+                  ]
+                },
+                "description": "The employee profile (personal, emergency, office, availability, banking, licences, offer, plus any newly added database column under \"More details\") as a dynamic form. Every field has its saved `value`, or `null` when nothing is stored yet. Draw the form from `type` (text, email, number, date, textarea, select, file), `label`, `options` and `required`; skip fields with `editable: false` (shown read only)."
+              },
+              "response": []
+            },
+            {
+              "name": "Save Profile Form",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/profile/form",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "profile",
+                    "form"
+                  ]
+                },
+                "description": "Send only the fields that should be saved, by key. Keys that are not sent stay as they are; an empty value clears a field. Read-only sections (office, offer letter) are ignored. Returns the updated form. Use the next request to upload files.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"first_name\": \"Sara\",\n  \"last_name\": \"Khan\",\n  \"designation\": \"Security Guard\",\n  \"dob\": \"1995-04-12\",\n  \"sin\": \"123 456 789\",\n  \"phone\": \"+92 300 1234567\",\n  \"personal_email\": \"sara.khan@example.com\",\n  \"address\": \"House 12, Street 5, Gulberg III\",\n  \"city\": \"Lahore\",\n  \"province\": \"Punjab\",\n  \"postal_code\": \"54000\",\n  \"emergency_contact_name\": \"Ali Khan\",\n  \"emergency_contact_phone\": \"+92 321 7654321\",\n  \"availability_date\": \"2027-01-05\",\n  \"willing_hours\": \"9am - 6pm\",\n  \"unable_hours\": \"After 10pm\",\n  \"unable_days\": \"Sunday\",\n  \"bank_name\": \"HBL\",\n  \"account_number\": \"0012345678901\",\n  \"institution_number\": \"004\",\n  \"transit_number\": \"12345\",\n  \"interac_email\": \"sara.khan@example.com\",\n  \"bank_address\": \"Main Boulevard Branch, Lahore\",\n  \"security_license_number\": \"SL-123456\",\n  \"security_license_expiry\": \"2028-05-30\",\n  \"drivers_license_number\": \"DL-987654\",\n  \"drivers_license_expiry\": \"2029-08-15\",\n  \"work_eligibility_number\": \"WE-555123\",\n  \"work_eligibility_expiry\": \"2030-01-31\",\n  \"first_aid_training\": \"Trained / Active\",\n  \"criminal_record_check\": \"Cleared / Verified\",\n  \"other_certificates\": \"CPR Level C, Fire safety awareness\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Save Profile Form (with file)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/profile/form",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "profile",
+                    "form"
+                  ]
+                },
+                "description": "Same endpoint as multipart/form-data, for file fields (jpg, png, webp, pdf, doc, docx, up to 10 MB). Send the file under the field key (e.g. `security_license_file`, `void_cheque_file`). To delete a stored file send `remove_<key>=1`.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "security_license_number",
+                      "value": "SL-123456",
+                      "type": "text"
+                    },
+                    {
+                      "key": "security_license_expiry",
+                      "value": "2028-05-30",
+                      "type": "text"
+                    },
+                    {
+                      "key": "security_license_file",
+                      "type": "file",
+                      "src": []
+                    },
+                    {
+                      "key": "remove_void_cheque_file",
+                      "value": "1",
+                      "type": "text",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Download Profile File",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/profile/files/security_license_file",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "profile",
+                    "files",
+                    "security_license_file"
+                  ]
+                },
+                "description": "Downloads the signed-in user's own uploaded file. Use the `url` inside a file field's `value` from Get Profile Form. Replace `security_license_file` with any file field key."
+              },
+              "response": []
+            },
+            {
               "name": "Change Password",
               "request": {
                 "method": "PUT",

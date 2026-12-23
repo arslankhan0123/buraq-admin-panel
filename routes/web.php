@@ -32,6 +32,24 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
     Route::resource('users', Admin\UserController::class)->only(['edit', 'update'])->middleware('can:users.edit');
     Route::resource('users', Admin\UserController::class)->only('destroy')->middleware('can:users.delete');
 
+    // Employee profile: HR details, documents, policies, quiz results of one user
+    Route::middleware('can:users.profile')->prefix('users/{user}/profile')->name('users.profile')->controller(Admin\EmployeeProfileController::class)->group(function () {
+        Route::get('/', 'show');
+        Route::put('section/{section}', 'saveSection')->name('.section');
+        Route::get('file/{field}', 'file')->name('.file');
+        Route::post('payslips', 'storePaySlip')->name('.payslips.store');
+        Route::get('payslips/{slip}', 'paySlip')->whereNumber('slip')->name('.payslips.show');
+        Route::delete('payslips/{slip}', 'destroyPaySlip')->whereNumber('slip')->name('.payslips.destroy');
+        Route::post('tax/{tax}', 'storeTax')->whereNumber('tax')->name('.tax.store');
+        Route::get('tax/{tax}', 'tax')->whereNumber('tax')->name('.tax.show');
+        Route::delete('tax/{tax}', 'destroyTax')->whereNumber('tax')->name('.tax.destroy');
+        Route::get('tax-template/{tax}', 'taxTemplate')->whereNumber('tax')->name('.tax.template');
+        Route::post('policies/{policy}/sign', 'sign')->whereNumber('policy')->name('.policies.sign');
+        Route::delete('policies/{policy}/sign', 'unsign')->whereNumber('policy')->name('.policies.unsign');
+        Route::post('attempts', 'storeAttempt')->name('.attempts.store');
+        Route::delete('attempts/{attempt}', 'destroyAttempt')->whereNumber('attempt')->name('.attempts.destroy');
+    });
+
     // Roles (named sets of permissions that users are given)
     Route::resource('roles', Admin\RoleController::class)->only('index')->middleware('can:roles.view');
     Route::resource('roles', Admin\RoleController::class)->only(['create', 'store'])->middleware('can:roles.create');
@@ -108,6 +126,20 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
         Route::get('settings/company', [Admin\SettingsController::class, 'company'])->name('settings.company');
         Route::put('settings/company', [Admin\SettingsController::class, 'updateCompany'])->name('settings.company.update');
     });
+
+    Route::middleware('can:settings.hr')->prefix('settings/hr')->name('settings.hr')->controller(Admin\HrDocumentsController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('policies', 'storePolicy')->name('.policies.store');
+        Route::put('policies/{policy}/toggle', 'togglePolicy')->whereNumber('policy')->name('.policies.toggle');
+        Route::delete('policies/{policy}', 'destroyPolicy')->whereNumber('policy')->name('.policies.destroy');
+        Route::get('policies/{policy}/file', 'policyFile')->whereNumber('policy')->name('.policies.file');
+        Route::post('templates', 'storeTemplate')->name('.templates.store');
+        Route::delete('templates/{tax}', 'destroyTemplate')->whereNumber('tax')->name('.templates.destroy');
+        Route::get('templates/{tax}/file', 'templateFile')->whereNumber('tax')->name('.templates.file');
+    });
+
+    Route::get('settings/profile-api', [Admin\ProfileApiController::class, 'index'])->middleware('can:settings.hr')->name('settings.profile-api');
+    Route::get('settings/profile-api/preview/{user}', [Admin\ProfileApiController::class, 'preview'])->middleware('can:settings.hr')->name('settings.profile-api.preview');
 
     Route::middleware('can:settings.maintenance')->group(function () {
         Route::get('settings/maintenance', [Admin\SettingsController::class, 'maintenance'])->name('settings.maintenance');

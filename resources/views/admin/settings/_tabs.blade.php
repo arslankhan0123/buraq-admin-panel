@@ -6,6 +6,12 @@
     @can('settings.smtp')
         <a href="{{ route('admin.settings.smtp') }}" class="{{ request()->routeIs('admin.settings.smtp*') ? 'active' : '' }}">Email (SMTP)</a>
     @endcan
+    @can('settings.hr')
+        <a href="{{ route('admin.settings.hr') }}" class="{{ request()->routeIs('admin.settings.hr*') ? 'active' : '' }}">HR documents</a>
+    @endcan
+    @can('settings.hr')
+        <a href="{{ route('admin.settings.profile-api') }}" class="{{ request()->routeIs('admin.settings.profile-api') ? 'active' : '' }}">Profile API</a>
+    @endcan
     @can('settings.maintenance')
         <a href="{{ route('admin.settings.maintenance') }}" class="{{ request()->routeIs('admin.settings.maintenance*') ? 'active' : '' }}">Maintenance</a>
     @endcan
