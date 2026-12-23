@@ -11,7 +11,7 @@
         @can('crews.edit')<a href="{{ route('admin.crews.edit', $crew) }}" class="btn"><x-icon name="edit" /> Edit</a>@endcan
     </div>
 </div>
-<div class="card" style="max-width:860px">
+<div class="card">
     <div class="card-head"><div><h3>Members</h3><p>{{ $crew->users->count() }} {{ \Illuminate\Support\Str::plural('user', $crew->users->count()) }} in this crew</p></div></div>
     @if ($crew->users->isEmpty())
         <div class="empty"><x-icon name="users" /><h4>No users in this crew</h4></div>

@@ -10,6 +10,7 @@
         $me->can('roles.view') ? ['route' => 'admin.roles.index', 'match' => 'admin.roles.*', 'icon' => 'shield', 'label' => 'Roles'] : null,
         $me->can('companies.view') ? ['route' => 'admin.companies.index', 'match' => 'admin.companies.*', 'icon' => 'company', 'label' => 'Companies'] : null,
         $me->can('sites.view') ? ['route' => 'admin.sites.index', 'match' => 'admin.sites.*', 'icon' => 'site', 'label' => 'Sites'] : null,
+        $me->can('runsheets.view') ? ['route' => 'admin.runsheets.index', 'match' => 'admin.runsheets.*', 'icon' => 'calendar', 'label' => 'Runsheets'] : null,
         $me->can('crews.view') ? ['route' => 'admin.crews.index', 'match' => 'admin.crews.*', 'icon' => 'users', 'label' => 'Crews'] : null,
         $me->can('forms.view') ? ['route' => 'admin.forms.index', 'match' => 'admin.forms.*', 'icon' => 'layers', 'label' => 'Forms'] : null,
         $me->can('reports.view') ? ['route' => 'admin.reports.index', 'match' => 'admin.reports.*', 'icon' => 'trend', 'label' => 'Reports'] : null,

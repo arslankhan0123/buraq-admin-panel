@@ -64,6 +64,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
     Route::resource('companies', Admin\CompanyController::class)->only('show')->middleware('can:companies.view');
 
     // Sites
+    Route::resource('runsheets', Admin\RunsheetController::class)->only('index')->middleware('can:runsheets.view');
+    Route::resource('runsheets', Admin\RunsheetController::class)->only(['create', 'store'])->middleware('can:runsheets.create');
+    Route::resource('runsheets', Admin\RunsheetController::class)->only('show')->middleware('can:runsheets.view');
+    Route::resource('runsheets', Admin\RunsheetController::class)->only(['edit', 'update'])->middleware('can:runsheets.edit');
+    Route::resource('runsheets', Admin\RunsheetController::class)->only('destroy')->middleware('can:runsheets.delete');
     Route::resource('crews', Admin\CrewController::class)->only('index')->middleware('can:crews.view');
     Route::resource('crews', Admin\CrewController::class)->only(['create', 'store'])->middleware('can:crews.create');
     Route::resource('crews', Admin\CrewController::class)->only('show')->middleware('can:crews.view');

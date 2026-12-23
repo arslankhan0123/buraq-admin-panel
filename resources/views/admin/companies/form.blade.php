@@ -8,14 +8,14 @@
         <h1>{{ $editing ? 'Edit company' : 'Add a company' }}</h1>
     </div>
 </div>
-<form method="POST" action="{{ $editing ? route('admin.companies.update', $company) : route('admin.companies.store') }}" class="card" style="max-width:860px">
+<form method="POST" action="{{ $editing ? route('admin.companies.update', $company) : route('admin.companies.store') }}" class="card">
     @csrf @if ($editing) @method('PUT') @endif
-    <div class="card-body form-grid">
-        <x-field name="name" label="Company name" :value="$company->name" required span />
-        <x-field name="email" type="email" label="Email" :value="$company->email" />
-        <x-field name="phone" label="Phone" :value="$company->phone" />
+    <div class="card-body form-grid wide">
+        <x-field name="name" label="Company name" :value="$company->name" required />
         <x-field name="registration_no" label="Registration / NTN no." :value="$company->registration_no" />
         <x-field name="status" label="Status" :value="$company->status" :options="['active' => 'Active', 'inactive' => 'Inactive']" required />
+        <x-field name="email" type="email" label="Email" :value="$company->email" />
+        <x-field name="phone" label="Phone" :value="$company->phone" />
         <x-field name="address" label="Address" :value="$company->address" span />
         <x-field name="city" label="City" :value="$company->city" />
         <x-field name="country" label="Country" :value="$company->country" />

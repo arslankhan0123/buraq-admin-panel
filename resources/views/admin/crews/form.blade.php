@@ -8,7 +8,7 @@
         <h1>{{ $editing ? 'Edit crew' : 'Add a crew' }}</h1>
     </div>
 </div>
-<form method="POST" action="{{ $editing ? route('admin.crews.update', $crew) : route('admin.crews.store') }}" class="card" style="max-width:860px">
+<form method="POST" action="{{ $editing ? route('admin.crews.update', $crew) : route('admin.crews.store') }}" class="card">
     @csrf @if ($editing) @method('PUT') @endif
     <div class="card-body form-grid">
         <x-field name="title" label="Crew title" :value="$crew->title" required span placeholder="Night patrol team" />

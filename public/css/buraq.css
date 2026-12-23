@@ -141,6 +141,11 @@ code, .mono { font-family: var(--mono); font-size: .92em; }
 .checkbox input { width: 17px; height: 17px; accent-color: var(--primary); }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .form-grid .span-2 { grid-column: span 2; }
+/* Full-width forms: three fields per row on wide screens (fields marked span-2 still take the whole row). */
+@media (min-width: 1100px) {
+    .form-grid.wide { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .form-grid.wide .span-2 { grid-column: 1 / -1; }
+}
 .form-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 6px; }
 .chips { display: flex; flex-wrap: wrap; gap: 10px; }
 .chip-check { display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px; border-radius: 10px; border: 1px solid var(--border-strong); cursor: pointer; font-size: 13.5px; }

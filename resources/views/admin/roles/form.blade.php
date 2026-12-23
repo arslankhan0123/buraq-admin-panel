@@ -8,7 +8,7 @@
         <h1>{{ $editing ? 'Edit role' : 'Add a role' }}</h1>
     </div>
 </div>
-<form method="POST" action="{{ $editing ? route('admin.roles.update', $role) : route('admin.roles.store') }}" class="card" style="max-width:640px">
+<form method="POST" action="{{ $editing ? route('admin.roles.update', $role) : route('admin.roles.store') }}" class="card">
     @csrf @if ($editing) @method('PUT') @endif
     <div class="card-body form-grid">
         <x-field name="name" label="Role name" :value="$role->name" required />

@@ -16,7 +16,7 @@
         <h1>{{ $editing ? 'Edit user' : 'Add a user' }}</h1>
     </div>
 </div>
-<form method="POST" action="{{ $editing ? route('admin.users.update', $user) : route('admin.users.store') }}" class="card" style="max-width:860px" id="user-form">
+<form method="POST" action="{{ $editing ? route('admin.users.update', $user) : route('admin.users.store') }}" class="card" id="user-form">
     @csrf @if ($editing) @method('PUT') @endif
 
     <div class="card-body" style="padding-bottom:0">
@@ -27,7 +27,7 @@
     </div>
 
     <div data-panel="details">
-        <div class="card-body form-grid">
+        <div class="card-body form-grid wide">
             <x-field name="name" label="Full name" :value="$user->name" required />
             <x-field name="email" type="email" label="Email (login)" :value="$user->email" required />
             <x-field name="phone" label="Phone" :value="$user->phone" />
