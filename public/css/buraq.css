@@ -567,11 +567,10 @@ input[type="file"].input::file-selector-button:hover { filter: brightness(1.1); 
 .col-menu summary::-webkit-details-marker { display: none; }
 .col-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; min-width: 230px; max-height: 340px; overflow: auto; padding: 10px 12px; border-radius: 14px; background: var(--surface-solid); border: 1px solid var(--border-strong); box-shadow: var(--shadow); display: grid; gap: 8px; }
 .col-pop-foot { display: flex; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
-/* Actions stay in view while the table scrolls; same colour as the card so nothing looks different */
-.table-wrap th.cell-actions, .table-wrap td.cell-actions { position: sticky; right: 0; z-index: 2; background: #11181e; }
-[data-theme="light"] .table-wrap th.cell-actions, [data-theme="light"] .table-wrap td.cell-actions { background: #fcfdfe; }
-.table-wrap tbody tr:hover td.cell-actions { background: #151d24; }
-[data-theme="light"] .table-wrap tbody tr:hover td.cell-actions { background: #f5f8f9; }
+/* Actions stay in view while the table scrolls. The card and the sticky cells share one solid colour, so they always match. */
+.card.card-solid { background: var(--surface-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.table-wrap th.cell-actions, .table-wrap td.cell-actions { position: sticky; right: 0; z-index: 2; background: var(--surface-solid); }
+.table-wrap tbody tr:hover td.cell-actions { background-image: linear-gradient(var(--surface-2), var(--surface-2)); }
 /* dark, slim scrollbar that matches the table */
 .table-wrap { scrollbar-width: thin; scrollbar-color: rgba(148, 180, 190, .35) transparent; }
 .table-wrap::-webkit-scrollbar { height: 8px; }

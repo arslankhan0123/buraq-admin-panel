@@ -23,7 +23,7 @@
     @endforeach
 </div>
 @endif
-<div class="card">
+<div class="card card-solid">
     @if ($submissions->isEmpty())
         <div class="empty"><x-icon name="layers" /><h4>{{ $status ? 'Nothing '.$status : 'No answers yet' }}</h4><p>Answers appear here as people submit the {{ $item->isReport() ? 'report' : 'form' }}.</p></div>
     @else
