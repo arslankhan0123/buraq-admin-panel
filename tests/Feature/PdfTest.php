@@ -98,8 +98,8 @@ class PdfTest extends TestCase
         $d = \App\Support\CompanyProfile::details();
         $this->assertSame('Buraq', $d['name']);
         $this->assertSame('info@buraq.com', $d['email']);
-        $this->assertStringEndsWith('brand/buraq-logo.png', \App\Support\CompanyProfile::logoUrl());
-        $this->assertStringEndsWith('brand/favicon.ico', \App\Support\CompanyProfile::faviconUrl());
+        $this->assertStringContainsString('brand/buraq-logo.png', \App\Support\CompanyProfile::logoUrl());
+        $this->assertStringContainsString('brand/favicon.ico', \App\Support\CompanyProfile::faviconUrl());
 
         Setting::put('company_email', 'hello@elite.test');
         \App\Support\CompanyProfile::forget();

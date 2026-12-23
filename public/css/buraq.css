@@ -237,6 +237,13 @@ code, .mono { font-family: var(--mono); font-size: .92em; }
     background: var(--side); border-right: 1px solid var(--side-line);
     transition: transform .25s ease;
 }
+/* The menu scrolls on its own when the screen is short; the logo stays in place */
+.sidebar .brand { flex: none; }
+.sidebar nav {
+    flex: 1; min-height: 0; margin: 0 -14px -18px; padding: 0 14px 24px;
+    overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .22) transparent;
+}
 .sidebar .brand-name { color: #fff; }
 .sidebar .brand-sub, .sidebar .nav-section { color: var(--side-dim); }
 .sidebar .nav-link:not(.active) { color: var(--side-text); }
@@ -442,6 +449,7 @@ code, .mono { font-family: var(--mono); font-size: .92em; }
 @media (max-width: 900px) {
     .sidebar { transform: translateX(-100%); }
     body.nav-open .sidebar { transform: none; }
+    body.nav-open { overflow: hidden; }
     body.nav-open .overlay { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, .5); z-index: 35; }
     .main { margin-left: 0; }
     .menu-toggle { display: inline-flex; }
@@ -700,3 +708,15 @@ input[type="file"].input::file-selector-button:hover { filter: brightness(1.1); 
 .photo-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; font-size: 13.5px; border-bottom: 1px solid var(--border); }
 .photo-box img { max-width: 100%; max-height: 76vh; margin: 0 auto; }
 .photo-box p { padding: 40px 20px; text-align: center; }
+
+/* Built-in Buraq logo: full wordmark on a white plate (its dark green and black need a light ground) */
+.brand-logo.is-full { height: auto; max-width: none; padding: 7px 12px; border-radius: 14px; background: #fff; box-shadow: 0 1px 2px rgba(16, 40, 36, .10); }
+.brand-logo.is-full img { height: 58px; width: auto; border-radius: 0; }
+.brand-logo.is-full + .brand-name, .brand-logo.is-full + span .brand-name { display: none; }
+.sidebar .brand { padding: 2px 6px 16px; }
+.sidebar .brand-logo.is-full { padding: 5px 8px; border-radius: 12px; }
+.sidebar .brand-logo.is-full img { height: 48px; }
+.sidebar .brand-logo.is-full + span .brand-sub { margin: 0; font-size: 13px; font-weight: 600; }
+.auth-side .brand-logo.is-full img { height: 104px; }
+.l-nav .brand-logo.is-full { padding: 4px 9px; border-radius: 11px; }
+.l-nav .brand-logo.is-full img { height: 44px; }

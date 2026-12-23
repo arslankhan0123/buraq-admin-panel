@@ -4,8 +4,8 @@
 <link rel="preconnect" href="https://fonts.bunny.net">
 <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800|jetbrains-mono:500,700&display=swap" rel="stylesheet">
 <link rel="icon" href="{{ \App\Support\CompanyProfile::faviconUrl() }}">
-<link rel="apple-touch-icon" href="{{ asset('brand/favicon-192.png') }}">
-<link rel="stylesheet" href="{{ asset('css/buraq.css') }}?v=32">
+<link rel="apple-touch-icon" href="{{ asset('brand/favicon-192.png') }}?v=2">
+<link rel="stylesheet" href="{{ asset('css/buraq.css') }}?v=35">
 <script>
     (function () {
         var t = localStorage.getItem('buraq-theme-choice');
