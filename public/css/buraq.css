@@ -32,7 +32,7 @@
     --active-text: #0b1f3a;
     --active-glow: 0 8px 24px -8px rgba(45, 220, 200, .6);
     --card-bg: linear-gradient(160deg, rgba(66, 108, 214, .50) 0%, rgba(37, 65, 150, .62) 45%, rgba(29, 53, 128, .66) 100%);
-    --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='72' fill='none' stroke='%2393c5fd' stroke-width='1.2'%3E%3Cpath d='M0 18C53 -6 107 -6 160 18S267 42 320 18'/%3E%3Cpath d='M0 54C53 30 107 30 160 54S267 78 320 54' stroke-opacity='.5'/%3E%3C/svg%3E");
+    --dot: rgba(147, 197, 253, .55);
     color-scheme: dark;
     --shadow: 0 20px 50px -20px rgba(0, 0, 0, .6);
 
@@ -45,6 +45,7 @@
 
 [data-theme="light"] {
     color-scheme: light;
+    --dot: rgba(37, 99, 235, .38);
     --bg: #f2f6ff;
     --bg-2: #e4edff;
     --surface: rgba(255, 255, 255, 0.85);
@@ -81,7 +82,7 @@ p { margin: 0; }
 code, .mono { font-family: var(--mono); font-size: .92em; }
 ::selection { background: rgba(59, 130, 246, .35); }
 
-/* Ambient background (aurora glows + wave lines) */
+/* Ambient background (aurora glows + halftone dots) */
 .ai-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .ai-bg::before {
     content: ""; position: absolute; inset: -20%;
@@ -94,10 +95,13 @@ code, .mono { font-family: var(--mono); font-size: .92em; }
 }
 .ai-bg::after {
     content: ""; position: absolute; inset: 0;
-    background: var(--wave) 0 0 / 320px 72px;
-    -webkit-mask-image: linear-gradient(200deg, #000 0%, transparent 75%);
-    mask-image: linear-gradient(200deg, #000 0%, transparent 75%);
-    opacity: .22;
+    /* Halftone: big and small dots, staggered, strongest in two opposite corners */
+    background:
+        radial-gradient(circle, var(--dot) 2.2px, transparent 2.8px) 0 0 / 28px 28px,
+        radial-gradient(circle, var(--dot) 1.1px, transparent 1.7px) 14px 14px / 28px 28px;
+    -webkit-mask-image: radial-gradient(60% 75% at 100% 0%, #000, transparent), radial-gradient(55% 65% at 15% 100%, #000, transparent);
+    mask-image: radial-gradient(60% 75% at 100% 0%, #000, transparent), radial-gradient(55% 65% at 15% 100%, #000, transparent);
+    opacity: .5;
 }
 [data-theme="light"] .ai-bg::before { opacity: .55; }
 @keyframes drift { to { transform: translate3d(3%, 2%, 0) scale(1.05); } }
