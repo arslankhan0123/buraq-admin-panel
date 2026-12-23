@@ -7,7 +7,7 @@
         if (themeBtn) {
             const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
             root.setAttribute('data-theme', next);
-            localStorage.setItem('buraq-theme', next);
+            localStorage.setItem('buraq-theme-choice', next);
             return;
         }
 

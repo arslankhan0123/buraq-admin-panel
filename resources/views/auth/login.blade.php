@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
     @include('partials.theme-head')
     <title>Sign in · {{ \App\Support\CompanyProfile::name() }}</title>
@@ -57,6 +57,6 @@
         </div>
     </div>
 </div>
-<script src="{{ asset('js/buraq.js') }}?v=1"></script>
+<script src="{{ asset('js/buraq.js') }}?v=4"></script>
 </body>
 </html>
