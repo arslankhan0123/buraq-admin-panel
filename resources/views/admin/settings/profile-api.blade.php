@@ -105,7 +105,7 @@
 .mp-top h4{margin:0;font-size:17px}.mp-top small{opacity:.85}
 .mp-bar{height:6px;border-radius:9px;background:rgba(255,255,255,.3);margin-top:10px;overflow:hidden}.mp-bar i{display:block;height:100%;background:#fff}
 .mp-sec{margin:12px 12px 0;background:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 1px 3px rgba(15,23,42,.08)}
-.mp-sec h5{margin:0 0 8px;font-size:13px;color:#0f766e;text-transform:uppercase;letter-spacing:.04em}
+.mp-sec h5{margin:0 0 8px;font-size:13px;color:#1d4ed8;text-transform:uppercase;letter-spacing:.04em}
 .mp-f{margin-bottom:10px}.mp-f label{display:block;font-size:12px;color:#475569;margin-bottom:3px}
 .mp-f input,.mp-f textarea,.mp-f select{width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:9px;padding:8px 10px;font:inherit;background:#fff;color:#0f172a}
 .mp-f input:disabled,.mp-f textarea:disabled,.mp-f select:disabled{background:#eef2f6;color:#64748b}
