@@ -5,7 +5,7 @@
     $homeLabel = $signedIn ? 'Back to dashboard' : 'Back to home';
 @endphp
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
     @include('partials.theme-head')
     <title>@yield('code') · @yield('title') · {{ config('app.name') }}</title>
@@ -28,6 +28,6 @@
         </div>
     </div>
 </div>
-<script src="{{ asset('js/buraq.js') }}?v=1"></script>
+<script src="{{ asset('js/buraq.js') }}?v=4"></script>
 </body>
 </html>

@@ -94,7 +94,7 @@
             seen[u.id] = true;
             var ll = [l.latitude, l.longitude];
             bounds.push(ll);
-            var style = { radius: 9, weight: 3, color: '#ffffff', fillColor: l.online ? '#3b82f6' : '#94a3b8', fillOpacity: 1 };
+            var style = { radius: 9, weight: 3, color: '#ffffff', fillColor: l.online ? '#0f9488' : '#94a3b8', fillOpacity: 1 };
 
             if (markers[u.id]) {
                 markers[u.id].setLatLng(ll).setStyle(style).setPopupContent(popup(u));
@@ -145,7 +145,7 @@
             .then(function (t) {
                 if (trailLine) { map.removeLayer(trailLine); trailLine = null; }
                 if (!t.points.length) { document.getElementById('map-hint').textContent = 'No recorded path for ' + t.user + ' today.'; return; }
-                trailLine = L.polyline(t.points.map(function (p) { return [p[0], p[1]]; }), { color: '#3b82f6', weight: 4, opacity: .85 }).addTo(map);
+                trailLine = L.polyline(t.points.map(function (p) { return [p[0], p[1]]; }), { color: '#0f9488', weight: 4, opacity: .85 }).addTo(map);
                 map.fitBounds(trailLine.getBounds(), { padding: [50, 50], maxZoom: 16 });
                 document.getElementById('map-hint').textContent = t.user + ' · ' + t.points.length + ' points on ' + t.date;
             });

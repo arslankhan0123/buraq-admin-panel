@@ -1,8 +1,8 @@
 <style>
     .ans-hero { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 22px 24px; margin-bottom: 18px; position: relative; overflow: hidden; }
-    .ans-hero::before { content: ""; position: absolute; inset: 0; background: linear-gradient(120deg, rgba(59, 130, 246, .16), rgba(96, 165, 250, .08) 55%, transparent); pointer-events: none; }
+    .ans-hero::before { content: ""; position: absolute; inset: 0; background: linear-gradient(120deg, rgba(20, 148, 136, .16), rgba(20, 148, 136, .08) 55%, transparent); pointer-events: none; }
     .ans-hero > * { position: relative; }
-    .ans-avatar { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; flex: none; font-weight: 800; font-size: 18px; color: #fff; background: linear-gradient(135deg, var(--primary-2), #60a5fa); box-shadow: 0 10px 24px -10px rgba(59, 130, 246, .7); }
+    .ans-avatar { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; flex: none; font-weight: 800; font-size: 18px; color: #fff; background: linear-gradient(135deg, var(--primary-2), var(--accent)); box-shadow: 0 10px 24px -10px rgba(20, 148, 136, .7); }
     .ans-hero h1 { margin: 0; font-size: 22px; }
     .ans-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; color: var(--text-muted); font-size: 13.5px; }
     .ans-hero .ans-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
@@ -16,7 +16,7 @@
     .ans-value { font-size: 15px; line-height: 1.55; word-break: break-word; }
     .ans-value.text-box { white-space: pre-wrap; font-size: 14.5px; }
     .ans-empty { color: var(--text-muted); font-style: italic; font-size: 14px; opacity: .8; }
-    .ans-pill { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 999px; font-size: 13.5px; font-weight: 600; color: #93c5fd; background: rgba(59, 130, 246, .12); border: 1px solid rgba(59, 130, 246, .28); }
+    .ans-pill { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 999px; font-size: 13.5px; font-weight: 600; color: var(--accent); background: rgba(20, 148, 136, .12); border: 1px solid rgba(20, 148, 136, .28); }
     [data-theme="light"] .ans-pill { color: var(--primary-2); }
     .ans-pills { display: flex; flex-wrap: wrap; gap: 6px; }
     .ans-num { font: 600 18px 'JetBrains Mono', ui-monospace, monospace; }
@@ -25,7 +25,7 @@
     .ans-thumb { display: block; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: repeating-conic-gradient(rgba(127, 127, 127, .12) 0% 25%, transparent 0% 50%) 50% / 18px 18px; }
     .ans-thumb img { display: block; width: 100%; max-height: 380px; object-fit: contain; }
     .ans-filebar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .ans-ext { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex: none; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); background: rgba(96, 165, 250, .1); border: 1px solid rgba(96, 165, 250, .25); }
+    .ans-ext { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex: none; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); background: rgba(20, 148, 136, .1); border: 1px solid rgba(20, 148, 136, .25); }
     .ans-filename { font-weight: 600; word-break: break-all; }
     .ans-filebar .btns { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
 
@@ -34,7 +34,7 @@
     .ans-kv dt { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 3px; font-weight: 600; }
     .ans-kv dd { margin: 0; font-size: 14.5px; word-break: break-word; }
     .ans-bar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; border: 1px solid var(--border); }
-    .ans-bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--primary-2), #60a5fa); border-radius: 99px; }
+    .ans-bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--primary-2), var(--accent)); border-radius: 99px; }
     .ans-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 20px 20px; }
     .ans-nav .btn { justify-content: center; }
     .ans-nav .btn[aria-disabled="true"] { opacity: .4; pointer-events: none; }

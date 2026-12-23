@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
     @include('partials.theme-head')
     <title>{{ \App\Support\CompanyProfile::name() }} · company & site management</title>
@@ -116,6 +116,6 @@
         <span>Built with Laravel {{ app()->version() }} · PHP {{ PHP_MAJOR_VERSION }}.{{ PHP_MINOR_VERSION }}</span>
     </div>
 </footer>
-<script src="{{ asset('js/buraq.js') }}?v=1"></script>
+<script src="{{ asset('js/buraq.js') }}?v=4"></script>
 </body>
 </html>

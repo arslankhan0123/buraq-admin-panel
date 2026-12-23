@@ -5,10 +5,10 @@
 <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800|jetbrains-mono:500,700&display=swap" rel="stylesheet">
 <link rel="icon" href="{{ \App\Support\CompanyProfile::faviconUrl() }}">
 <link rel="apple-touch-icon" href="{{ asset('brand/favicon-192.png') }}">
-<link rel="stylesheet" href="{{ asset('css/buraq.css') }}?v=30">
+<link rel="stylesheet" href="{{ asset('css/buraq.css') }}?v=32">
 <script>
     (function () {
-        var t = localStorage.getItem('buraq-theme');
-        document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+        var t = localStorage.getItem('buraq-theme-choice');
+        document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
     })();
 </script>
