@@ -3,6 +3,13 @@
     $id = 'in_'.$field->key;
     $errKey = str_replace(['[', ']'], ['.', ''], $name);
     $err = $errors->first($errKey) ?: $errors->first($errKey.'.*');
+    // The "Location" input follows the company picked in the same form: the page carries "id => address".
+    $fillAttrs = '';
+    if ($field->followsCompany()) {
+        $link = $field->form->companyLocation();
+        $map = \App\Support\Builder\Sources::locations('companies', array_keys($link[1]->choices()));
+        $fillAttrs = 'data-fill-from="in_'.e($link[1]->key).'" data-fill-map="'.e(json_encode($map, JSON_UNESCAPED_UNICODE)).'"';
+    }
 @endphp
 <div class="field {{ in_array($field->type, ['textarea', 'group'], true) ? 'span-2' : '' }}">
     @if ($field->type === 'checkbox')
@@ -14,9 +21,13 @@
         <label for="{{ $id }}">{{ $field->label }} @if ($field->required)<span style="color:var(--pink)">*</span>@endif</label>
         @switch($field->type)
             @case('textarea')
-                <textarea id="{{ $id }}" name="{{ $name }}" class="textarea" placeholder="{{ $field->placeholder }}">{{ $value }}</textarea>
+                <textarea id="{{ $id }}" name="{{ $name }}" class="textarea" placeholder="{{ $field->placeholder }}" {!! $fillAttrs !!}>{{ $value }}</textarea>
                 @break
             @case('select')
+                @if ($fillAttrs)
+                    <input id="{{ $id }}" name="{{ $name }}" type="text" class="input" value="{{ $value }}" placeholder="{{ $field->placeholder ?: 'Filled in from the company' }}" {!! $fillAttrs !!}>
+                    @break
+                @endif
                 @php $choices = $field->choices(); @endphp
                 <select id="{{ $id }}" name="{{ $name }}" class="select">
                     <option value="">{{ $field->required ? 'Select…' : ($field->placeholder ?: 'Any / none') }}</option>
@@ -88,7 +99,7 @@
                 @break
             @default
                 <input id="{{ $id }}" name="{{ $name }}" type="{{ $field->type === 'email' ? 'email' : $field->type }}" class="input"
-                       value="{{ $value }}" placeholder="{{ $field->placeholder }}" @if ($field->type === 'number') step="any" @endif>
+                       value="{{ $value }}" placeholder="{{ $field->placeholder }}" @if ($field->type === 'number') step="any" @endif {!! $fillAttrs !!}>
         @endswitch
     @endif
     @if ($field->help)<span class="hint">{{ $field->help }}</span>@endif

@@ -85,13 +85,13 @@
 <body>
 <div class="ai-bg"></div>
 <div class="mnav">
-    <a href="{{ route('home') }}" class="brand" style="padding:0"><span class="brand-logo"><x-icon name="logo" /></span><span class="brand-name">{{ config('app.name') }} API</span></a>
+    <a href="{{ route('home') }}" class="brand" style="padding:0">@include('partials.brand-logo')<span class="brand-name">{{ config('app.name') }} API</span></a>
     <button type="button" class="btn btn-sm" id="nav-toggle"><x-icon name="menu" /> Endpoints</button>
 </div>
 <div class="scrim" id="scrim"></div>
 <div class="docs">
     <nav class="docs-nav" id="docs-nav">
-        <a href="{{ route('home') }}" class="brand" style="padding:0 6px 10px"><span class="brand-logo"><x-icon name="logo" /></span><span class="brand-name">{{ config('app.name') }}</span></a>
+        <a href="{{ route('home') }}" class="brand" style="padding:0 6px 10px">@include('partials.brand-logo')<span class="brand-name">{{ config('app.name') }}</span></a>
         <input class="input" id="nav-search" placeholder="Search endpoints…" autocomplete="off" style="margin:8px 0 4px">
         <h6>Start</h6>
         <a class="nav-link" href="#overview">Overview</a>

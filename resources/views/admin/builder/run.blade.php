@@ -8,6 +8,7 @@
         @if ($item->description)<p>{{ $item->description }}</p>@endif
     </div>
     <div class="flex items-center gap-3 wrap">
+        @if ($rows)<a href="{{ route('admin.reports.pdf', ['dynamic' => $item, 'f' => $input]) }}" class="btn btn-primary"><x-icon name="pdf" /> Download PDF</a>@endif
         @if ($rows)<a href="{{ route('admin.reports.export', ['dynamic' => $item, 'f' => $input]) }}" class="btn"><x-icon name="arrow-right" /> Download CSV</a>@endif
         @can('reports.edit')<a href="{{ route('admin.reports.edit', $item) }}" class="btn"><x-icon name="edit" /> Edit report</a>@endcan
     </div>

@@ -32,6 +32,7 @@
     </div>
     <div class="ans-actions">
         <a href="{{ route('admin.'.$module.'.submissions', $item) }}" class="btn"><x-icon name="arrow-left" /> All answers</a>
+        <a href="{{ route('admin.'.$module.'.submissions.pdf.one', [$item, $submission]) }}" class="btn btn-primary"><x-icon name="pdf" /> Download PDF</a>
         <button type="button" class="btn" onclick="window.print()">Print</button>
         @can($module.'.delete')
         <form method="POST" action="{{ route('admin.'.$module.'.submissions.destroy', [$item, $submission]) }}" data-confirm="Delete this answer?">

@@ -57,6 +57,24 @@ class DynamicForm extends Model
         return $this->status === 'active';
     }
 
+    /**
+     * A form with a Companies dropdown and a "Location" input: picking the company fills in the location
+     * from the Companies module. Returns [location field, company field] or null.
+     *
+     * @return array{0: DynamicField, 1: DynamicField}|null
+     */
+    public function companyLocation(): ?array
+    {
+        if ($this->isData()) {
+            return null;
+        }
+        $company = $this->fields->first(fn ($f) => $f->type === 'select' && $f->options_source === 'module' && $f->source_module === 'companies');
+        $location = $this->fields->first(fn ($f) => str_contains($f->key, 'location') && ! $f->isForApprover()
+            && in_array($f->type, ['text', 'textarea', 'select'], true));
+
+        return $company && $location && $company->id !== $location->id ? [$location, $company] : null;
+    }
+
     /** The inputs the person submitting fills in. */
     public function userFields(): Collection
     {

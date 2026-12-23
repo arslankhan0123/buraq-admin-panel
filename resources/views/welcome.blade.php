@@ -2,8 +2,8 @@
 <html lang="en" data-theme="dark">
 <head>
     @include('partials.theme-head')
-    <title>{{ config('app.name') }} · company & site management</title>
-    <meta name="description" content="{{ config('app.name') }} is an admin panel for managing companies, sites, your team and live locations.">
+    <title>{{ \App\Support\CompanyProfile::name() }} · company & site management</title>
+    <meta name="description" content="{{ \App\Support\CompanyProfile::name() }} is an admin panel for managing companies, sites, your team and live locations.">
 </head>
 <body>
 <div class="ai-bg"></div>
@@ -11,8 +11,8 @@
 <header class="l-nav">
     <div class="l-container">
         <a href="{{ route('home') }}" class="brand" style="padding:0">
-            <span class="brand-logo"><x-icon name="logo" /></span>
-            <span class="brand-name">{{ config('app.name') }}</span>
+            @include('partials.brand-logo')
+            <span class="brand-name">{{ \App\Support\CompanyProfile::name() }}</span>
         </a>
         <nav class="l-links">
             <a href="#features">Features</a>
@@ -112,7 +112,7 @@
 
 <footer class="l-footer">
     <div class="l-container">
-        <span>© {{ date('Y') }} {{ config('app.name') }}. All rights reserved.</span>
+        <span>© {{ date('Y') }} {{ \App\Support\CompanyProfile::name() }}. All rights reserved.</span>
         <span>Built with Laravel {{ app()->version() }} · PHP {{ PHP_MAJOR_VERSION }}.{{ PHP_MINOR_VERSION }}</span>
     </div>
 </footer>

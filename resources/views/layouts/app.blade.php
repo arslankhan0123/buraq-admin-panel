@@ -29,9 +29,9 @@
 <div class="shell">
     <aside class="sidebar">
         <a href="{{ route('admin.dashboard') }}" class="brand">
-            <span class="brand-logo"><x-icon name="logo" /></span>
+            @include('partials.brand-logo')
             <span>
-                <div class="brand-name">{{ config('app.name') }}</div>
+                <div class="brand-name">{{ \App\Support\CompanyProfile::name() }}</div>
                 <div class="brand-sub">Admin panel</div>
             </span>
         </a>
@@ -94,6 +94,6 @@
         </main>
     </div>
 </div>
-<script src="{{ asset('js/buraq.js') }}?v=1"></script>
+<script src="{{ asset('js/buraq.js') }}?v=3"></script>
 </body>
 </html>

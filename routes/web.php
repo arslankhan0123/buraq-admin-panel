@@ -5,6 +5,10 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\HomeController;
 use Illuminate\Support\Facades\Route;
 
+// Company logo and favicon (Settings → Company details)
+Route::get('brand/logo', [\App\Http\Controllers\BrandController::class, 'logo'])->name('brand.logo');
+Route::get('brand/favicon', [\App\Http\Controllers\BrandController::class, 'favicon'])->name('brand.favicon');
+
 // Public landing page
 Route::get('/', HomeController::class)->name('home');
 
@@ -65,6 +69,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
             Route::middleware("can:$module.submissions")->group(function () use ($c, $r) {
                 $r(Route::get('{dynamic}/submissions', [$c, 'submissions']))->whereNumber('dynamic')->name('submissions');
                 $r(Route::get('{dynamic}/submissions/export', [$c, 'exportSubmissions']))->whereNumber('dynamic')->name('submissions.export');
+                $r(Route::get('{dynamic}/submissions/pdf', [$c, 'pdfSubmissions']))->whereNumber('dynamic')->name('submissions.pdf');
+                $r(Route::get('{dynamic}/submissions/{submission}/pdf', [$c, 'pdfSubmission']))->whereNumber(['dynamic', 'submission'])->name('submissions.pdf.one');
                 $r(Route::get('{dynamic}/submissions/{submission}', [$c, 'showSubmission']))->whereNumber(['dynamic', 'submission'])->name('submissions.show');
                 $r(Route::get('{dynamic}/submissions/{submission}/files/{key}', [$c, 'downloadFile']))->whereNumber(['dynamic', 'submission'])->name('submissions.file');
                 $r(Route::post('{dynamic}/submissions/{submission}/review', [$c, 'review']))->whereNumber(['dynamic', 'submission'])->name('submissions.review');
@@ -73,6 +79,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
 
             if ($type === 'report') {
                 $r(Route::get('{dynamic}/export', [$c, 'export']))->middleware('can:reports.fill')->whereNumber('dynamic')->name('export');
+                $r(Route::get('{dynamic}/pdf', [$c, 'pdf']))->middleware('can:reports.fill')->whereNumber('dynamic')->name('pdf');
             }
 
             $r(Route::get('{dynamic}', [$c, 'show']))->middleware("can:$module.fill")->whereNumber('dynamic')->name('show');
@@ -95,6 +102,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
         Route::get('settings/smtp', [Admin\SettingsController::class, 'smtp'])->name('settings.smtp');
         Route::put('settings/smtp', [Admin\SettingsController::class, 'updateSmtp'])->name('settings.smtp.update');
         Route::post('settings/smtp/test', [Admin\SettingsController::class, 'testSmtp'])->name('settings.smtp.test');
+    });
+
+    Route::middleware('can:settings.company')->group(function () {
+        Route::get('settings/company', [Admin\SettingsController::class, 'company'])->name('settings.company');
+        Route::put('settings/company', [Admin\SettingsController::class, 'updateCompany'])->name('settings.company.update');
     });
 
     Route::middleware('can:settings.maintenance')->group(function () {

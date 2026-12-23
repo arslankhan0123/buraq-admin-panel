@@ -39,7 +39,7 @@ class User extends Authenticatable
         'forms' => ['label' => 'Forms', 'actions' => ['view' => 'View', 'fill' => 'Fill in', 'submissions' => 'See submissions', 'create' => 'Build', 'edit' => 'Edit', 'delete' => 'Delete']],
         'reports' => ['label' => 'Reports', 'actions' => ['view' => 'View', 'fill' => 'Fill & run', 'submissions' => 'See submissions', 'create' => 'Build', 'edit' => 'Edit', 'delete' => 'Delete']],
         'roles' => ['label' => 'Roles', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
-        'settings' => ['label' => 'Settings', 'actions' => ['smtp' => 'Email (SMTP)', 'maintenance' => 'Maintenance commands']],
+        'settings' => ['label' => 'Settings', 'actions' => ['company' => 'Company details', 'smtp' => 'Email (SMTP)', 'maintenance' => 'Maintenance commands']],
     ];
 
     /**
