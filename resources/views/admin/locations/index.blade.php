@@ -29,6 +29,7 @@
             <a href="{{ route('admin.crews.index') }}" class="btn"><x-icon name="arrow-left" /> Back to crews</a>
             <a href="{{ route('admin.locations.index') }}" class="btn">Show all users</a>
         @endif
+        <a href="{{ route('admin.locations.history', $crew ? ['crew' => $crew->id] : []) }}" class="btn"><x-icon name="clock" /> Location history</a>
         <span class="badge badge-success" id="online-badge">0 online</span>
         <button class="btn" id="refresh-now" type="button"><x-icon name="refresh" /> Refresh</button>
     </div>
@@ -42,7 +43,10 @@
     <div class="card loc-map-card">
         <div class="loc-toolbar">
             <small class="dim" id="map-hint">Click a user to focus the map.</small>
-            <button class="btn btn-sm" id="trail-btn" type="button" disabled>Show today's path</button>
+            <span class="flex items-center gap-2">
+                <a class="btn btn-sm" id="history-btn" href="#" hidden>History</a>
+                <button class="btn btn-sm" id="trail-btn" type="button" disabled>Show today's path</button>
+            </span>
         </div>
         <div id="live-map"></div>
     </div>
@@ -140,6 +144,8 @@
 
     function select(id, pan) {
         selected = id;
+        var h = document.getElementById('history-btn');
+        h.hidden = false; h.href = @json(route('admin.locations.history')) + '?user=' + id;
         document.getElementById('trail-btn').disabled = !markers[id];
         if (markers[id] && pan) {
             map.setView(markers[id].getLatLng(), Math.max(map.getZoom(), 15));

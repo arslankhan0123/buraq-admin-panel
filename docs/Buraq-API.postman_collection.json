@@ -1070,7 +1070,7 @@
                     "location"
                   ]
                 },
-                "description": "Send every 10-30 seconds while the user is on duty. Only `latitude` and `longitude` are required. `speed` is metres/second, `accuracy` is metres, `recorded_at` is the device time (defaults to now).\n\nAdmins and managers see it on the Live locations page.",
+                "description": "Send every 10-30 seconds while the user is on duty. Only `latitude` and `longitude` are required. `speed` is metres/second, `accuracy` is metres. The date and time are always set by the server, not sent in the request.\n\nThe server adds crew_id, shift_id, site_id (site within 100 m) and status (on_shift, not_clocked_in, off_shift) by itself. Every point is kept for the Location history page.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"latitude\": 31.5204,\n  \"longitude\": 74.3587,\n  \"accuracy\": 12.5,\n  \"speed\": 3.2,\n  \"heading\": 90,\n  \"battery\": 80\n}",
@@ -1110,7 +1110,7 @@
                 "description": "Upload points collected while the phone was offline (max 200 per request).",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"locations\": [\n    {\n      \"latitude\": 31.53,\n      \"longitude\": 74.36,\n      \"recorded_at\": \"2026-12-02T03:10:00+05:00\"\n    },\n    {\n      \"latitude\": 31.54,\n      \"longitude\": 74.37,\n      \"recorded_at\": \"2026-12-02T03:12:00+05:00\"\n    }\n  ]\n}",
+                  "raw": "{\n  \"locations\": [\n    {\n      \"latitude\": 31.53,\n      \"longitude\": 74.36\n    },\n    {\n      \"latitude\": 31.54,\n      \"longitude\": 74.37\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"

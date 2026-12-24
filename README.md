@@ -70,7 +70,7 @@ Upgrading an old multi-tenant development database? Rebuild it with `php artisan
 
 ```bash
 php artisan db:seed --class=MasterAdminSeeder   # (re)create the master admin
-php artisan locations:prune --days=30           # delete old location history (scheduled daily)
+php artisan locations:prune --days=365          # delete location history older than 365 days (never runs by itself)
 php artisan test                                # feature tests
 ```
 

@@ -35,7 +35,7 @@ class ApiDocs
 
     protected static function location(): array
     {
-        return ['id' => 42, 'latitude' => 31.5204, 'longitude' => 74.3587, 'accuracy' => 8.5, 'speed' => 0, 'heading' => null, 'battery' => 80, 'recorded_at' => '2026-12-20T07:02:11+05:00'];
+        return ['id' => 42, 'latitude' => 31.5204, 'longitude' => 74.3587, 'accuracy' => 8.5, 'speed' => 0, 'heading' => null, 'battery' => 80, 'crew_id' => 1, 'shift_id' => 9, 'site_id' => 3, 'status' => 'on_shift', 'recorded_at' => '2026-12-20T07:02:11+05:00'];
     }
 
     protected static function attendance(): array
@@ -396,7 +396,7 @@ class ApiDocs
                 'endpoints' => [
                     [
                         'title' => 'Send location', 'method' => 'POST', 'path' => 'location', 'auth' => true,
-                        'description' => 'Saves one position of the signed-in user.',
+                        'description' => 'Saves one position of the signed-in user. The date and time (recorded_at) are always set by the server, not sent by the app. The server also adds crew_id, shift_id, site_id (the site within 100 m) and status by itself: on_shift (clocked in), not_clocked_in (the shift is running but there is no clock-in) or off_shift. Every point is kept, so the admin panel can show the route of any past day. Clock in and clock out save a point too.',
                         'params' => [
                             self::p('latitude', 'body', 'number', true, '-90 to 90.'),
                             self::p('longitude', 'body', 'number', true, '-180 to 180.'),
@@ -404,17 +404,16 @@ class ApiDocs
                             self::p('speed', 'body', 'number', false, 'Metres per second.'),
                             self::p('heading', 'body', 'number', false, '0 to 360 degrees.'),
                             self::p('battery', 'body', 'integer', false, '0 to 100.'),
-                            self::p('recorded_at', 'body', 'datetime', false, 'When the phone took it (default now). Up to 7 days old.'),
                         ],
-                        'body' => ['latitude' => 31.5204, 'longitude' => 74.3587, 'accuracy' => 8.5, 'battery' => 80, 'recorded_at' => '2026-12-20T07:02:11+05:00'],
+                        'body' => ['latitude' => 31.5204, 'longitude' => 74.3587, 'accuracy' => 8.5, 'battery' => 80],
                         'response' => self::ok('Location saved.', ['location' => self::location()]),
-                        'errors' => [$auth401, [422, 'validation_failed', 'Invalid coordinates or time']],
+                        'errors' => [$auth401, [422, 'validation_failed', 'Invalid coordinates']],
                     ],
                     [
                         'title' => 'Send locations in a batch', 'method' => 'POST', 'path' => 'location/batch', 'auth' => true,
-                        'description' => 'Points saved on the phone while it was offline (1 to 200 per request). Each item has the same fields as "Send location".',
+                        'description' => 'Points saved on the phone while it was offline (1 to 200 per request). Each item has the same fields as "Send location". All of them get the date and time at which the server receives them; the order of the list is kept.',
                         'params' => [self::p('locations', 'body', 'array', true, 'List of positions.')],
-                        'body' => ['locations' => [['latitude' => 31.53, 'longitude' => 74.36, 'recorded_at' => '2026-12-20T07:00:00+05:00'], ['latitude' => 31.54, 'longitude' => 74.37, 'recorded_at' => '2026-12-20T07:01:00+05:00']]],
+                        'body' => ['locations' => [['latitude' => 31.53, 'longitude' => 74.36], ['latitude' => 31.54, 'longitude' => 74.37]]],
                         'response' => self::ok('Locations saved.', ['saved' => 2]),
                         'errors' => [$auth401, [422, 'validation_failed', 'Empty list, too many items or invalid values']],
                     ],

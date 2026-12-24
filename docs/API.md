@@ -209,19 +209,26 @@ Send this every 10-30 seconds while the user is on duty.
   "accuracy": 12.5,
   "speed": 3.2,
   "heading": 90,
-  "battery": 80,
-  "recorded_at": "2026-12-02T03:15:00+05:00"
+  "battery": 80
 }
 ```
-Only `latitude` (-90..90) and `longitude` (-180..180) are required. `speed` is in **metres/second**, `accuracy` in metres, `recorded_at` is the device time (defaults to now).
+Only `latitude` (-90..90) and `longitude` (-180..180) are required. `speed` is in **metres/second**, `accuracy` in metres. The date and time (`recorded_at` in the response) are always set by the server; a time in the request is ignored.
 Returns `201` with the saved point.
+
+The server adds these to every point by itself, the app does not send them:
+- `crew_id`: the user's crew (`null` without a crew)
+- `shift_id`: the shift that was running, `null` outside a shift
+- `site_id`: the site within 100 m, else `null`
+- `status`: `on_shift` (clocked in), `not_clocked_in` (the shift is running, no clock-in) or `off_shift`
+
+Clock in and clock out save a point as well.
 
 ### POST `/location/batch`
 For points collected while the phone was offline (max 200 per request):
 ```json
-{ "locations": [ { "latitude": 31.53, "longitude": 74.36, "recorded_at": "2026-12-02T03:10:00+05:00" } ] }
+{ "locations": [ { "latitude": 31.53, "longitude": 74.36 } ] }
 ```
-Returns `201` with `data.saved`.
+All points get the time at which the server receives them; the order of the list is kept. Returns `201` with `data.saved`.
 
 ### GET `/location/latest`
 The signed-in user's last known position (`data.location` is `null` if none yet).
@@ -249,4 +256,4 @@ php artisan migrate:fresh --seed
 
 Admin login stays `admin@buraq.test` / `Admin@12345` (or whatever `MASTER_ADMIN_*` is set to in `.env`).
 
-Location history older than 30 days is deleted daily by `php artisan locations:prune` (needs the Laravel scheduler running, or run it from cron). Use `--days=N` to change the retention.
+Location history is kept for good and shown under **Live locations → Location history**. Nothing is deleted automatically; to delete old points by hand run `php artisan locations:prune --days=365` (keeps the last 365 days).

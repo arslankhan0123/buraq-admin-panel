@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Crew;
+use App\Models\CrewShift;
 use App\Models\Site;
 use App\Models\User;
 use App\Models\UserLocation;
+use App\Support\LocationHistory;
 use App\Support\ShiftClock;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,6 +16,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -87,6 +91,76 @@ class LocationController extends Controller
             'online' => $users->filter(fn ($u) => $u['location']['online'] ?? false)->count(),
             'server_time' => now()->toIso8601String(),
         ]);
+    }
+
+    /** Where someone (or a whole crew) has been: any period of up to 31 days, on a map. */
+    public function history(Request $request): View
+    {
+        $own = Auth::user()->ownsOnly('locations');
+        $today = now()->setTimezone(config('app.timezone'))->toDateString();
+
+        return view('admin.locations.history', [
+            'today' => $today,
+            'ownOnly' => $own,
+            'crew' => $this->crew($request),
+            'users' => $this->people()->orderBy('name')->get(['id', 'name']),
+            'crews' => ! $own && Auth::user()->can('crews.view') ? Auth::user()->limit(Crew::query(), 'crews')->orderBy('title')->get(['id', 'title']) : collect(),
+        ]);
+    }
+
+    /** GET locations/history/data?user=3&crew=1&shift=9&status=on_shift&from=2026-12-01&to=2026-12-07 */
+    public function historyData(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'user' => ['nullable', 'integer'],
+            'shift' => ['nullable', 'integer'],
+            'status' => ['nullable', Rule::in(array_keys(UserLocation::STATUSES))],
+            'from' => ['required', 'date_format:Y-m-d'],
+            'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ], ['to.after_or_equal' => 'The "to" date must be the same as or after the "from" date.']);
+
+        $crew = $this->crew($request);
+        $from = Carbon::parse($data['from'], config('app.timezone'))->startOfDay();
+        $to = Carbon::parse($data['to'], config('app.timezone'))->endOfDay();
+        $userId = Auth::user()->ownsOnly('locations') ? Auth::id() : ($data['user'] ?? null);
+
+        if (! $userId && ! $crew) {
+            throw ValidationException::withMessages(['user' => 'Choose a user or a crew.']);
+        }
+        if ($from->copy()->addDays(31)->lte($to)) {
+            throw ValidationException::withMessages(['to' => 'Choose a period of 31 days or less.']);
+        }
+
+        $people = $this->people()->when($userId, fn ($q) => $q->whereKey($userId));
+        abort_if($userId && ! (clone $people)->exists(), 404);
+
+        $points = UserLocation::query()
+            ->whereIn('user_id', $people->select('users.id'))
+            ->when($crew, fn ($q) => $q->where('crew_id', $crew->id))
+            ->when($data['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
+            ->whereBetween('recorded_at', [$from, $to]);
+
+        // The shifts to choose from: every shift in this selection, not only the chosen one
+        $shifts = CrewShift::whereIn('id', (clone $points)->whereNotNull('shift_id')->distinct()->select('shift_id'))->orderBy('date')->orderBy('start_time')->get()
+            ->map(fn ($s) => ['id' => $s->id, 'name' => $s->startAt()->format('D d M, g:i A').' – '.$s->endAt()->format('g:i A').' · '.$s->shift_name]);
+
+        $sites = $this->sites();
+        $history = LocationHistory::build($points->when($data['shift'] ?? null, fn ($q, $id) => $q->where('shift_id', $id)), $sites->pluck('name', 'id')->all());
+        $names = User::whereIn('id', array_keys($history))->pluck('name', 'id');
+
+        return response()->json([
+            'users' => collect($history)->map(fn ($h, $id) => ['id' => $id, 'name' => $names[$id] ?? 'User '.$id] + $h)->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values(),
+            'shifts' => $shifts,
+            'sites' => $sites->map(fn ($s) => ['name' => $s->name, 'lat' => (float) $s->latitude, 'lng' => (float) $s->longitude])->values(),
+            'radius' => ShiftClock::SITE_RADIUS_METERS,
+        ]);
+    }
+
+    /** Everyone whose locations this user may look up. Inactive users stay, their history does too. */
+    protected function people(): \Illuminate\Database\Eloquent\Builder
+    {
+        return User::query()->where('role', '!=', User::ROLE_MASTER)
+            ->when(Auth::user()->ownsOnly('locations'), fn ($q) => $q->whereKey(Auth::id()));
     }
 
     /** How many people of each crew are online now: {"counts": {"3": 2}}. Refreshes the buttons in the crews list. */
