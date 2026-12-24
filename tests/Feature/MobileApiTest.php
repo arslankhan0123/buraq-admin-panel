@@ -171,8 +171,9 @@ class MobileApiTest extends TestCase
 
         $this->assertSame(3, UserLocation::where('user_id', $sara->id)->count());
 
-        // "latest" is by device time, not by insert order
-        $this->withToken($token)->getJson('/api/location/latest')->assertOk()->assertJsonPath('data.location.latitude', 31.5204);
+        // The time is the server's: whatever the phone sends as recorded_at is ignored
+        $this->assertSame(0, UserLocation::where('recorded_at', '<', now()->subMinutes(5))->count());
+        $this->withToken($token)->getJson('/api/location/latest')->assertOk()->assertJsonPath('data.location.latitude', 31.54);
     }
 
     public function test_admin_panel_shows_live_locations(): void

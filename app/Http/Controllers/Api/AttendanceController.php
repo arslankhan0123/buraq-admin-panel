@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CrewShift;
 use App\Models\ShiftAttendance;
 use App\Support\ApiResponse;
+use App\Support\LocationRecorder;
 use App\Support\ShiftClock;
 use App\Support\ShiftPresenter;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -55,6 +56,8 @@ class AttendanceController extends Controller
             return ApiResponse::error('You are already clocked in for this shift.', 'already_clocked_in', 422);
         }
 
+        LocationRecorder::save($user->id, [['latitude' => $data['latitude'], 'longitude' => $data['longitude']]], $now);
+
         return $this->done('Clock-in successful.', $shift, $attendance, $now);
     }
 
@@ -86,6 +89,8 @@ class AttendanceController extends Controller
             'clock_out_at' => $now, 'clock_out_latitude' => $data['latitude'], 'clock_out_longitude' => $data['longitude'],
             'clock_out_image' => $image, 'status' => 'completed',
         ]);
+
+        LocationRecorder::save($user->id, [['latitude' => $data['latitude'], 'longitude' => $data['longitude']]], $now);
 
         return $this->done('Clock-out successful.', $shift, $attendance, $now);
     }

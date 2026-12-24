@@ -133,6 +133,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
         Route::get('/', [Admin\LocationController::class, 'index'])->name('index');
         Route::get('data', [Admin\LocationController::class, 'data'])->name('data');
         Route::get('crews', [Admin\LocationController::class, 'crews'])->name('crews');
+        Route::get('history', [Admin\LocationController::class, 'history'])->name('history');
+        Route::get('history/data', [Admin\LocationController::class, 'historyData'])->name('history.data');
         Route::get('{user}/trail', [Admin\LocationController::class, 'trail'])->whereNumber('user')->name('trail');
     });
 

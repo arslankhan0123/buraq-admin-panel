@@ -18,6 +18,10 @@ class LocationResource extends JsonResource
             'speed' => $this->speed,
             'heading' => $this->heading,
             'battery' => $this->battery,
+            'crew_id' => $this->crew_id,
+            'shift_id' => $this->shift_id,
+            'site_id' => $this->site_id,
+            'status' => $this->status,
             'recorded_at' => $this->recorded_at->toIso8601String(),
         ];
     }
