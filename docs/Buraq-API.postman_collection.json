@@ -142,7 +142,7 @@
           "name": "Profile",
           "item": [
             {
-              "name": "Get Profile",
+              "name": "Show Profile",
               "request": {
                 "method": "GET",
                 "header": [
@@ -152,51 +152,16 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/profile",
+                  "raw": "{{base_url}}/profile/show",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
-                    "profile"
+                    "profile",
+                    "show"
                   ]
                 },
-                "description": "The signed-in user's profile."
-              },
-              "response": []
-            },
-            {
-              "name": "Update Profile",
-              "request": {
-                "method": "PUT",
-                "header": [
-                  {
-                    "key": "Accept",
-                    "value": "application/json"
-                  },
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{base_url}}/profile",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "profile"
-                  ]
-                },
-                "description": "Update any of `name`, `email`, `phone`. Email must be unique across the whole system because it is the login.",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"name\": \"Sara Khan\",\n  \"phone\": \"+92 300 1234567\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
+                "description": "The whole profile for reading: tabs, sections, labels and values."
               },
               "response": []
             },
@@ -220,49 +185,12 @@
                     "form"
                   ]
                 },
-                "description": "The employee profile (personal, emergency, office, availability, banking, licences, offer, plus any newly added database column under \"More details\") as a dynamic form. Every field has its saved `value`, or `null` when nothing is stored yet. Draw the form from `type` (text, email, number, date, textarea, select, file), `label`, `options` and `required`; skip fields with `editable: false` (shown read only)."
+                "description": "Every tab, section and field with `type`, `options` and the saved `value`, to draw the edit form."
               },
               "response": []
             },
             {
-              "name": "Save Profile Form",
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Accept",
-                    "value": "application/json"
-                  },
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{base_url}}/profile/form",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "profile",
-                    "form"
-                  ]
-                },
-                "description": "Send only the fields that should be saved, by key. Keys that are not sent stay as they are; an empty value clears a field. Read-only sections (office, offer letter) are ignored. Returns the updated form. Use the next request to upload files.",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"first_name\": \"Sara\",\n  \"last_name\": \"Khan\",\n  \"designation\": \"Security Guard\",\n  \"dob\": \"1995-04-12\",\n  \"sin\": \"123 456 789\",\n  \"phone\": \"+92 300 1234567\",\n  \"personal_email\": \"sara.khan@example.com\",\n  \"address\": \"House 12, Street 5, Gulberg III\",\n  \"city\": \"Lahore\",\n  \"province\": \"Punjab\",\n  \"postal_code\": \"54000\",\n  \"emergency_contact_name\": \"Ali Khan\",\n  \"emergency_contact_phone\": \"+92 321 7654321\",\n  \"availability_date\": \"2027-01-05\",\n  \"willing_hours\": \"9am - 6pm\",\n  \"unable_hours\": \"After 10pm\",\n  \"unable_days\": \"Sunday\",\n  \"bank_name\": \"HBL\",\n  \"account_number\": \"0012345678901\",\n  \"institution_number\": \"004\",\n  \"transit_number\": \"12345\",\n  \"interac_email\": \"sara.khan@example.com\",\n  \"bank_address\": \"Main Boulevard Branch, Lahore\",\n  \"security_license_number\": \"SL-123456\",\n  \"security_license_expiry\": \"2028-05-30\",\n  \"drivers_license_number\": \"DL-987654\",\n  \"drivers_license_expiry\": \"2029-08-15\",\n  \"work_eligibility_number\": \"WE-555123\",\n  \"work_eligibility_expiry\": \"2030-01-31\",\n  \"first_aid_training\": \"Trained / Active\",\n  \"criminal_record_check\": \"Cleared / Verified\",\n  \"other_certificates\": \"CPR Level C, Fire safety awareness\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              },
-              "response": []
-            },
-            {
-              "name": "Save Profile Form (with file)",
+              "name": "Update Profile",
               "request": {
                 "method": "POST",
                 "header": [
@@ -272,67 +200,432 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/profile/form",
+                  "raw": "{{base_url}}/profile/update",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "profile",
-                    "form"
+                    "update"
                   ]
                 },
-                "description": "Same endpoint as multipart/form-data, for file fields (jpg, png, webp, pdf, doc, docx, up to 10 MB). Send the file under the field key (e.g. `security_license_file`, `void_cheque_file`). To delete a stored file send `remove_<key>=1`.",
+                "description": "Saves the form of all tabs, section by section: `workerInfo[...]`, `bankDetails[...]`, `tradesSafety[...]`, `availability[...]`, `officeUse[...]`, `toolsPpe[...]`. The rows hold dummy data for every field; untick a row and that field keeps its stored value. Rows that are switched off are optional: files (choose one first), a new certificate, project and supervisor (ids from the `options` in Get Profile Form), signing for tools, and clearing a field.\n\nThis changes the name and profile of the user you signed in with, so use a test user.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
                     {
-                      "key": "security_license_number",
+                      "key": "workerInfo[first_name]",
+                      "value": "Muhammad",
+                      "type": "text"
+                    },
+                    {
+                      "key": "workerInfo[last_name]",
+                      "value": "Ali",
+                      "type": "text"
+                    },
+                    {
+                      "key": "workerInfo[phone]",
+                      "value": "(403) 555-0142",
+                      "type": "text"
+                    },
+                    {
+                      "key": "workerInfo[city]",
+                      "value": "Calgary",
+                      "type": "text"
+                    },
+                    {
+                      "key": "workerInfo[province]",
+                      "value": "Alberta",
+                      "type": "text"
+                    },
+                    {
+                      "key": "workerInfo[preferred_language]",
+                      "value": "English",
+                      "type": "text"
+                    },
+                    {
+                      "key": "workerInfo[transportation]",
+                      "value": "Own vehicle",
+                      "type": "text"
+                    },
+                    {
+                      "key": "workerInfo[designation]",
+                      "value": "Carpenter",
+                      "type": "text"
+                    },
+                    {
+                      "key": "workerInfo[dob]",
+                      "value": "1998-04-12",
+                      "type": "text"
+                    },
+                    {
+                      "key": "workerInfo[personal_email]",
+                      "value": "ali@example.com",
+                      "type": "text"
+                    },
+                    {
+                      "key": "workerInfo[address]",
+                      "value": "12 Sample Street NW",
+                      "type": "text"
+                    },
+                    {
+                      "key": "workerInfo[postal_code]",
+                      "value": "T2N 1N4",
+                      "type": "text"
+                    },
+                    {
+                      "key": "workerInfo[emergency_contact_name]",
+                      "value": "Sam Ali",
+                      "type": "text"
+                    },
+                    {
+                      "key": "workerInfo[emergency_contact_relationship]",
+                      "value": "Brother",
+                      "type": "text"
+                    },
+                    {
+                      "key": "workerInfo[emergency_contact_phone]",
+                      "value": "(403) 555-0172",
+                      "type": "text"
+                    },
+                    {
+                      "key": "workerInfo[sign_in_email]",
+                      "type": "text",
+                      "value": "new-email@example.com",
+                      "disabled": true
+                    },
+                    {
+                      "key": "bankDetails[payment_method]",
+                      "value": "Direct deposit",
+                      "type": "text"
+                    },
+                    {
+                      "key": "bankDetails[account_holder]",
+                      "value": "Muhammad Ali",
+                      "type": "text"
+                    },
+                    {
+                      "key": "bankDetails[bank_name]",
+                      "value": "Sample Bank",
+                      "type": "text"
+                    },
+                    {
+                      "key": "bankDetails[institution_number]",
+                      "value": "001",
+                      "type": "text"
+                    },
+                    {
+                      "key": "bankDetails[transit_number]",
+                      "value": "12345",
+                      "type": "text"
+                    },
+                    {
+                      "key": "bankDetails[account_number]",
+                      "value": "000000004821",
+                      "type": "text"
+                    },
+                    {
+                      "key": "bankDetails[sin]",
+                      "value": "000 000 000",
+                      "type": "text"
+                    },
+                    {
+                      "key": "bankDetails[interac_email]",
+                      "value": "ali@example.com",
+                      "type": "text"
+                    },
+                    {
+                      "key": "bankDetails[bank_address]",
+                      "value": "1 Sample Avenue, Calgary",
+                      "type": "text"
+                    },
+                    {
+                      "key": "bankDetails[void_cheque_file]",
+                      "type": "file",
+                      "src": [],
+                      "disabled": true
+                    },
+                    {
+                      "key": "tradesSafety[primary_trade]",
+                      "value": "Carpenter",
+                      "type": "text"
+                    },
+                    {
+                      "key": "tradesSafety[trade_level]",
+                      "value": "Apprentice, Year 2",
+                      "type": "text"
+                    },
+                    {
+                      "key": "tradesSafety[skills][0]",
+                      "value": "Framing",
+                      "type": "text"
+                    },
+                    {
+                      "key": "tradesSafety[skills][1]",
+                      "value": "Formwork",
+                      "type": "text"
+                    },
+                    {
+                      "key": "tradesSafety[experience_years]",
+                      "value": "3",
+                      "type": "text"
+                    },
+                    {
+                      "key": "tradesSafety[equipment_authorization]",
+                      "value": "Scissor lift only",
+                      "type": "text"
+                    },
+                    {
+                      "key": "tradesSafety[site_orientation]",
+                      "value": "Completed",
+                      "type": "text"
+                    },
+                    {
+                      "key": "tradesSafety[approved_by]",
+                      "value": "2",
+                      "type": "text",
+                      "disabled": true
+                    },
+                    {
+                      "key": "tradesSafety[project_site_id]",
+                      "type": "text",
+                      "value": "1",
+                      "disabled": true
+                    },
+                    {
+                      "key": "tradesSafety[certificates][0][name]",
+                      "type": "text",
+                      "value": "Fall Protection",
+                      "disabled": true
+                    },
+                    {
+                      "key": "tradesSafety[certificates][0][issued_on]",
+                      "type": "text",
+                      "value": "2026-12-10",
+                      "disabled": true
+                    },
+                    {
+                      "key": "tradesSafety[certificates][0][expires_on]",
+                      "type": "text",
+                      "value": "2029-12-10",
+                      "disabled": true
+                    },
+                    {
+                      "key": "tradesSafety[certificates][0][file]",
+                      "type": "file",
+                      "src": [],
+                      "disabled": true
+                    },
+                    {
+                      "key": "availability[availability_mon]",
+                      "value": "available",
+                      "type": "text"
+                    },
+                    {
+                      "key": "availability[availability_tue]",
+                      "value": "available",
+                      "type": "text"
+                    },
+                    {
+                      "key": "availability[availability_wed]",
+                      "value": "available",
+                      "type": "text"
+                    },
+                    {
+                      "key": "availability[availability_thu]",
+                      "value": "available",
+                      "type": "text"
+                    },
+                    {
+                      "key": "availability[availability_fri]",
+                      "value": "available",
+                      "type": "text"
+                    },
+                    {
+                      "key": "availability[availability_sat]",
+                      "value": "available",
+                      "type": "text"
+                    },
+                    {
+                      "key": "availability[availability_sun]",
+                      "value": "off",
+                      "type": "text"
+                    },
+                    {
+                      "key": "availability[availability_date]",
+                      "value": "2027-01-04",
+                      "type": "text"
+                    },
+                    {
+                      "key": "availability[willing_hours]",
+                      "value": "7am - 4pm",
+                      "type": "text"
+                    },
+                    {
+                      "key": "availability[unable_hours]",
+                      "value": "After 8pm",
+                      "type": "text"
+                    },
+                    {
+                      "key": "availability[unable_days]",
+                      "value": "Sunday",
+                      "type": "text"
+                    },
+                    {
+                      "key": "officeUse[work_eligibility_number]",
+                      "value": "WE-555123",
+                      "type": "text"
+                    },
+                    {
+                      "key": "officeUse[work_eligibility_expiry]",
+                      "value": "2030-01-31",
+                      "type": "text"
+                    },
+                    {
+                      "key": "officeUse[drivers_license_class]",
+                      "value": "Class 5",
+                      "type": "text"
+                    },
+                    {
+                      "key": "officeUse[drivers_license_number]",
+                      "value": "DL-987654",
+                      "type": "text"
+                    },
+                    {
+                      "key": "officeUse[drivers_license_expiry]",
+                      "value": "2029-08-15",
+                      "type": "text"
+                    },
+                    {
+                      "key": "officeUse[security_license_number]",
                       "value": "SL-123456",
                       "type": "text"
                     },
                     {
-                      "key": "security_license_expiry",
+                      "key": "officeUse[security_license_expiry]",
                       "value": "2028-05-30",
                       "type": "text"
                     },
                     {
-                      "key": "security_license_file",
-                      "type": "file",
-                      "src": []
+                      "key": "officeUse[first_aid_training]",
+                      "value": "Trained / Active",
+                      "type": "text"
                     },
                     {
-                      "key": "remove_void_cheque_file",
-                      "value": "1",
+                      "key": "officeUse[criminal_record_check]",
+                      "value": "Cleared / Verified",
+                      "type": "text"
+                    },
+                    {
+                      "key": "officeUse[other_certificates]",
+                      "value": "WHMIS",
+                      "type": "text"
+                    },
+                    {
+                      "key": "officeUse[employment_type]",
+                      "value": "Full Time",
+                      "type": "text"
+                    },
+                    {
+                      "key": "officeUse[start_date]",
+                      "value": "2026-09-14",
+                      "type": "text"
+                    },
+                    {
+                      "key": "officeUse[job_position]",
+                      "value": "Apprentice carpenter",
+                      "type": "text"
+                    },
+                    {
+                      "key": "officeUse[hiring_manager_name]",
+                      "value": "John Smith",
+                      "type": "text"
+                    },
+                    {
+                      "key": "officeUse[employment_agreement_signed_on]",
+                      "value": "2026-09-10",
+                      "type": "text"
+                    },
+                    {
+                      "key": "officeUse[wage]",
+                      "value": "CAD 26.00",
+                      "type": "text"
+                    },
+                    {
+                      "key": "officeUse[pay_frequency]",
+                      "value": "Biweekly",
+                      "type": "text"
+                    },
+                    {
+                      "key": "officeUse[offer_job_title]",
+                      "value": "Apprentice carpenter",
+                      "type": "text"
+                    },
+                    {
+                      "key": "officeUse[offer_joining_date]",
+                      "value": "2026-09-14",
+                      "type": "text"
+                    },
+                    {
+                      "key": "officeUse[offer_salary]",
+                      "value": "CAD 26.00 per hour",
+                      "type": "text"
+                    },
+                    {
+                      "key": "officeUse[offer_description]",
+                      "value": "Welcome to the team.",
+                      "type": "text"
+                    },
+                    {
+                      "key": "officeUse[supervisor_id]",
                       "type": "text",
+                      "value": "1",
+                      "disabled": true
+                    },
+                    {
+                      "key": "officeUse[employment_agreement_file]",
+                      "type": "file",
+                      "src": [],
+                      "disabled": true
+                    },
+                    {
+                      "key": "officeUse[work_eligibility_file]",
+                      "type": "file",
+                      "src": [],
+                      "disabled": true
+                    },
+                    {
+                      "key": "officeUse[drivers_license_file]",
+                      "type": "file",
+                      "src": [],
+                      "disabled": true
+                    },
+                    {
+                      "key": "officeUse[security_license_file]",
+                      "type": "file",
+                      "src": [],
+                      "disabled": true
+                    },
+                    {
+                      "key": "officeUse[other_documents_file]",
+                      "type": "file",
+                      "src": [],
+                      "disabled": true
+                    },
+                    {
+                      "key": "toolsPpe[acknowledge_items][0]",
+                      "type": "text",
+                      "value": "1",
+                      "disabled": true
+                    },
+                    {
+                      "key": "clear_fields[0]",
+                      "type": "text",
+                      "value": "dob",
                       "disabled": true
                     }
                   ]
                 }
-              },
-              "response": []
-            },
-            {
-              "name": "Download Profile File",
-              "request": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Accept",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{base_url}}/profile/files/security_license_file",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "profile",
-                    "files",
-                    "security_license_file"
-                  ]
-                },
-                "description": "Downloads the signed-in user's own uploaded file. Use the `url` inside a file field's `value` from Get Profile Form. Replace `security_license_file` with any file field key."
               },
               "response": []
             },

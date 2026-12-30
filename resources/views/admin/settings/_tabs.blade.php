@@ -1,5 +1,5 @@
 <div class="tabs">
-    <a href="{{ route('admin.settings.profile') }}" class="{{ request()->routeIs('admin.settings.profile*') ? 'active' : '' }}">Profile & security</a>
+    <a href="{{ route('admin.settings.profile') }}" class="{{ request()->routeIs('admin.settings.profile') ? 'active' : '' }}">Profile & security</a>
     @can('settings.company')
         <a href="{{ route('admin.settings.company') }}" class="{{ request()->routeIs('admin.settings.company*') ? 'active' : '' }}">Company details</a>
     @endcan
@@ -12,7 +12,7 @@
     @can('settings.hr')
         <a href="{{ route('admin.settings.hr') }}" class="{{ request()->routeIs('admin.settings.hr*') ? 'active' : '' }}">HR documents</a>
     @endcan
-    @can('settings.hr')
+    @can('settings.profile_api')
         <a href="{{ route('admin.settings.profile-api') }}" class="{{ request()->routeIs('admin.settings.profile-api') ? 'active' : '' }}">Profile API</a>
     @endcan
     @can('settings.maintenance')

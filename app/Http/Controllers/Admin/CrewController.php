@@ -19,6 +19,8 @@ class CrewController extends Controller
     {
         $crews = Auth::user()->limit(Crew::withCount('users')->with(['users' => fn ($q) => $q->orderBy('name')->limit(4)]), 'crews')
             ->when($request->filled('q'), fn ($q) => $q->where('title', 'like', '%'.$request->string('q').'%'))
+            // ?shifts=<crew id> opens that crew's shifts window, so the crew has to be on the first page
+            ->when($request->integer('shifts'), fn ($q, $id) => $q->orderByRaw('crews.id = ? desc', [$id]))
             ->latest()->paginate(10)->withQueryString();
 
         return view('admin.crews.index', [

@@ -32,7 +32,7 @@
                         @php($on = $online[$crew->id] ?? 0)
                         <a href="{{ route('admin.locations.index', ['crew' => $crew->id]) }}" class="btn btn-sm btn-icon btn-live {{ $on ? 'has-online' : '' }}" data-crew-online="{{ $crew->id }}" title="Live location: {{ $on }} online" aria-label="Live location of {{ $crew->title }}, {{ $on }} online"><x-icon name="site" /><span class="live-count">{{ $on }}</span></a>
                         @endcan
-                        @can('shifts.view')<button type="button" class="btn btn-sm btn-icon" title="Shifts" data-shifts data-name="{{ $crew->title }}" data-load="{{ route('admin.crews.shifts', $crew) }}" data-save="{{ route('admin.crews.shifts.update', $crew) }}"><x-icon name="calendar" /></button>@endcan
+                        @can('shifts.view')<button type="button" class="btn btn-sm btn-icon" title="Shifts" data-shifts data-crew="{{ $crew->id }}" data-name="{{ $crew->title }}" data-load="{{ route('admin.crews.shifts', $crew) }}" data-save="{{ route('admin.crews.shifts.update', $crew) }}"><x-icon name="calendar" /></button>@endcan
                         @can('crews.view')<a href="{{ route('admin.crews.show', $crew) }}" class="btn btn-sm btn-icon" title="View"><x-icon name="eye" /></a>@endcan
                         @can('crews.edit')<a href="{{ route('admin.crews.edit', $crew) }}" class="btn btn-sm btn-icon" title="Edit"><x-icon name="edit" /></a>@endcan
                         @can('crews.delete')
@@ -271,6 +271,10 @@
             monday = mondayOf(new Date()); modal.hidden = false; document.body.style.overflow = 'hidden'; load();
         });
     });
+    // "Assign shift" on an employee profile links here with ?shifts=<crew id>: open that crew's window right away.
+    var wanted = new URLSearchParams(location.search).get('shifts');
+    var opener = wanted && document.querySelector('[data-shifts][data-crew="' + parseInt(wanted, 10) + '"]');
+    if (opener) opener.click();
     function close() { modal.hidden = true; document.body.style.overflow = ''; }
     document.getElementById('cs_close').addEventListener('click', close);
     document.getElementById('cs_cancel').addEventListener('click', close);

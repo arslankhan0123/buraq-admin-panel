@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\HomeController;
 use Illuminate\Support\Facades\Route;
 
@@ -19,6 +20,10 @@ Route::middleware('signed.out')->group(function () {
 });
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
+// Choosing a new password from the link in a reset email (sent from the employee profile page)
+Route::get('/reset-password/{token}', [ResetPasswordController::class, 'show'])->name('password.reset');
+Route::post('/reset-password', [ResetPasswordController::class, 'reset'])->middleware('throttle:10,1')->name('password.update');
+
 /*
 | The panel. The master admin can do everything; other users only what their role
 | allows (Roles). Each route below names the permission it needs.
@@ -35,7 +40,17 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
     // Employee profile: HR details, documents, policies, quiz results of one user
     Route::middleware('can:users.profile')->prefix('users/{user}/profile')->name('users.profile')->controller(Admin\EmployeeProfileController::class)->group(function () {
         Route::get('/', 'show');
-        Route::put('section/{section}', 'saveSection')->name('.section');
+        Route::put('tab/{tab}', 'saveTab')->name('.save');
+        Route::post('bank/verify', 'verifyBank')->name('.bank.verify');
+        Route::post('reset-link', 'sendReset')->middleware('throttle:6,1')->name('.reset-link');
+        Route::post('certificates', 'storeCertificate')->name('.certificates.store');
+        Route::get('certificates/{certificate}', 'certificateFile')->whereNumber('certificate')->name('.certificates.show');
+        Route::put('certificates/{certificate}', 'reviewCertificate')->whereNumber('certificate')->name('.certificates.review');
+        Route::delete('certificates/{certificate}', 'destroyCertificate')->whereNumber('certificate')->name('.certificates.destroy');
+        Route::post('items', 'storeItem')->name('.items.store');
+        Route::post('items/acknowledge', 'acknowledgeItems')->name('.items.acknowledge');
+        Route::get('items/receipt', 'receipt')->name('.items.receipt');
+        Route::put('items/{item}/return', 'returnItem')->whereNumber('item')->name('.items.return');
         Route::get('file/{field}', 'file')->name('.file');
         Route::post('payslips', 'storePaySlip')->name('.payslips.store');
         Route::get('payslips/{slip}', 'paySlip')->whereNumber('slip')->name('.payslips.show');
@@ -167,8 +182,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
         Route::get('templates/{tax}/file', 'templateFile')->whereNumber('tax')->name('.templates.file');
     });
 
-    Route::get('settings/profile-api', [Admin\ProfileApiController::class, 'index'])->middleware('can:settings.hr')->name('settings.profile-api');
-    Route::get('settings/profile-api/preview/{user}', [Admin\ProfileApiController::class, 'preview'])->middleware('can:settings.hr')->name('settings.profile-api.preview');
+    Route::get('settings/profile-api', [Admin\ProfileApiController::class, 'index'])->middleware('can:settings.profile_api')->name('settings.profile-api');
+    Route::put('settings/profile-api', [Admin\ProfileApiController::class, 'update'])->middleware('can:settings.profile_api')->name('settings.profile-api.update');
+    Route::get('settings/profile-api/preview/{user}', [Admin\ProfileApiController::class, 'preview'])->middleware('can:settings.profile_api')->name('settings.profile-api.preview');
 
     Route::middleware('can:settings.maintenance')->group(function () {
         Route::get('settings/maintenance', [Admin\SettingsController::class, 'maintenance'])->name('settings.maintenance');
