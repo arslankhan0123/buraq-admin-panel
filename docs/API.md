@@ -75,12 +75,46 @@ Revokes the current token. Send `{ "all_devices": true }` to revoke every token 
 
 ## Profile
 
-### GET `/profile`
-Returns `data.user`.
+Four endpoints. The profile has the same tabs, sections and fields as **Users → Employee profile** in the admin panel.
 
-### PUT `/profile`
-Any of: `name`, `email`, `phone`. Email must be unique across the whole system (it is the login).
-Returns `data.user`.
+### GET `/profile/show`
+For looking at the profile. `data.profile.tabs` > `sections` > `fields` with `key`, `label` and a readable `value` (`null` when empty). `certificates`, `items` and `history` have `rows` instead of `fields`.
+
+### GET `/profile/form`
+For editing. `data.form.tabs` > `sections` > `fields`. Each field has `key`, `label`, `type` (`text`, `email`, `number`, `date`, `textarea`, `select`, `tags`, `file`), `required`, `editable`, `sensitive`, `options`, its saved `value`, and `name`: the input name to send it back with, e.g. `bankDetails[account_number]`.
+
+| Tab | Sections |
+|---|---|
+| `workerInfo` | `personal`, `emergency`, `account` (plus `more` for columns added to the table later) |
+| `bankDetails` | `banking` |
+| `tradesSafety` | `trade`, `approvals`, `certificates` (list) |
+| `availability` | `availability` |
+| `officeUse` | `office`, `eligibility`, `licenses`, `offer` |
+| `toolsPpe` | `items` (list) |
+
+- `editable: false` (employee ID, role, crew, work eligibility status): show it, the office changes it.
+- `sensitive: true` (institution, transit and account number, SIN): the value is masked, e.g. `•••• 4821`.
+- A `file` value is `{ "url", "extension" }`. Open the `url` with the same Bearer token.
+
+### POST `/profile/update`
+Saves all tabs in one request. Group the values by tab. In form-data the same field is `bankDetails[account_number]`.
+```json
+{
+  "workerInfo": { "first_name": "Muhammad", "city": "Calgary" },
+  "bankDetails": { "bank_name": "Sample Bank", "account_number": "000000004821" },
+  "tradesSafety": { "primary_trade": "Carpenter", "skills": ["Framing", "Formwork"] },
+  "availability": { "availability_mon": "available", "availability_sun": "off" },
+  "officeUse": { "job_position": "Apprentice carpenter" }
+}
+```
+- **Missing, `null` or empty values keep what is stored.** To empty a field on purpose: `"clear_fields": ["dob"]` (not for required fields).
+- A masked value that is sent back is ignored. Changed bank details wait for verification.
+- Files: `multipart/form-data` e.g. `bankDetails[void_cheque_file]`; `bankDetails[remove_void_cheque_file]=1` deletes a stored one.
+- New certificates: `tradesSafety[certificates][0][name]`, `tradesSafety[certificates][0][file]`, optional `issued_on`, `expires_on`.
+- `toolsPpe[acknowledge_items][0]`: ids of issued tools the employee signs for.
+- One wrong value gives `422` and nothing is saved. Errors have the same path, e.g. `errors["bankDetails.account_number"]`.
+
+`data`: `updated_fields`, `ignored_fields` (read-only or unknown keys) and the new `form`.
 
 ### PUT `/profile/password`
 ```json

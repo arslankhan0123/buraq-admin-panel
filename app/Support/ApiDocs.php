@@ -15,6 +15,11 @@ class ApiDocs
         return compact('name', 'in', 'type', 'required', 'description');
     }
 
+    protected static function item(): array
+    {
+        return ['id' => 12, 'name' => 'Hard hat', 'asset_id' => 'PPE-021', 'status' => 'issued', 'issued_on' => '2026-09-14', 'condition' => 'New', 'acknowledged_at' => null, 'returned_on' => null, 'return_condition' => null];
+    }
+
     protected static function user(): array
     {
         return ['id' => 3, 'name' => 'Sara Khan', 'email' => 'sara@example.com', 'phone' => '+92 300 1234567', 'role' => 'staff',
@@ -115,49 +120,58 @@ class ApiDocs
                 'intro' => 'The signed-in user.',
                 'endpoints' => [
                     [
-                        'title' => 'Get profile', 'method' => 'GET', 'path' => 'profile', 'auth' => true,
-                        'description' => 'Details of the signed-in user.', 'params' => [],
-                        'response' => self::ok('Profile fetched.', ['user' => self::user()]),
-                        'errors' => [$auth401, $inactive],
-                    ],
-                    [
-                        'title' => 'Update profile', 'method' => 'PUT', 'path' => 'profile', 'auth' => true,
-                        'description' => 'Send only what changes. The email is the login, so it must be unique.',
-                        'params' => [
-                            self::p('name', 'body', 'string', false, 'Full name.'),
-                            self::p('email', 'body', 'string', false, 'New login email.'),
-                            self::p('phone', 'body', 'string', false, 'Phone number (null to clear).'),
-                        ],
-                        'body' => ['name' => 'Sara Khan', 'phone' => '+92 300 1234567'],
-                        'response' => self::ok('Profile updated.', ['user' => self::user()]),
-                        'errors' => [$auth401, [422, 'validation_failed', 'Invalid or already used email']],
-                    ],
-                    [
-                        'title' => 'Get profile form', 'method' => 'GET', 'path' => 'profile/form', 'auth' => true,
-                        'description' => 'The employee profile (personal, emergency, banking, licences...) as a dynamic form. Every field carries the saved value, or null when nothing is stored. Fields with editable false are read only. New database columns appear automatically.',
+                        'title' => 'Show profile', 'method' => 'GET', 'path' => 'profile/show', 'auth' => true,
+                        'description' => 'For the profile screen, without editing. The same tabs and sections as the admin panel, but only labels and readable values (null when empty). Certificates, tools and history come as rows.',
                         'params' => [],
-                        'response' => self::ok('Profile form fetched.', ['form' => [
-                            'user_id' => 7, 'completion' => 13, 'filled_fields' => 2, 'missing_fields' => 40,
-                            'sections' => [[
-                                'key' => 'personal', 'title' => 'Personal & contact details', 'hint' => null, 'editable' => true,
-                                'fields' => [
-                                    ['key' => 'first_name', 'label' => 'First name', 'type' => 'text', 'required' => false, 'editable' => true, 'options' => null, 'hint' => null, 'detected' => false, 'value' => 'Sara', 'filled' => true],
-                                    ['key' => 'dob', 'label' => 'Date of birth', 'type' => 'date', 'required' => false, 'editable' => true, 'options' => null, 'hint' => null, 'detected' => false, 'value' => null, 'filled' => false],
-                                ],
-                            ]],
+                        'response' => self::ok('Profile fetched.', ['profile' => [
+                            'user_id' => 42, 'employee_id' => 'EMP-0042', 'name' => 'Muhammad Ali', 'sign_in_email' => 'worker@example.com', 'role' => 'Worker', 'status' => 'active', 'completion' => 61, 'filled_fields' => 30, 'missing_fields' => 35,
+                            'tabs' => [
+                                ['key' => 'workerInfo', 'title' => 'Worker Info', 'sections' => [['key' => 'personal', 'title' => 'Personal & contact information', 'fields' => [['key' => 'first_name', 'label' => 'First name', 'value' => 'Muhammad'], ['key' => 'dob', 'label' => 'Date of birth', 'value' => 'Apr 12, 1998']]]]],
+                                ['key' => 'bankDetails', 'title' => 'Bank Details', 'sections' => [['key' => 'banking', 'title' => 'Payroll & banking', 'verification' => 'verified', 'fields' => [['key' => 'account_number', 'label' => 'Account number', 'value' => '•••• 4821']]]]],
+                                ['key' => 'toolsPpe', 'title' => 'Tools & PPE', 'sections' => [['key' => 'items', 'title' => 'Issued tools & protective equipment', 'rows' => [self::item()]]]],
+                                ['key' => 'history', 'title' => 'History', 'sections' => [['key' => 'history', 'title' => 'History', 'rows' => [['action' => 'Worker Info updated', 'by' => 'Muhammad Ali', 'at' => '2026-12-31T09:15:00-07:00', 'changes' => [['field' => 'City', 'old' => 'Edmonton', 'new' => 'Calgary']]]]]]],
+                            ],
                         ]]),
                         'errors' => [$auth401, $inactive],
                     ],
                     [
-                        'title' => 'Save profile form', 'method' => 'POST', 'path' => 'profile/form', 'auth' => true,
-                        'description' => 'Send only the fields to save, by key (JSON, or multipart for files). Missing keys are left alone; an empty value clears a field. For a file field send the file under its key, or remove_<key>=1 to delete it. Returns the updated form.',
+                        'title' => 'Get profile form', 'method' => 'GET', 'path' => 'profile/form', 'auth' => true,
+                        'description' => 'The full employee profile as one dynamic form, in the same tabs and sections as the admin panel. Everything is nested: tabs (workerInfo, bankDetails, tradesSafety, availability, officeUse, toolsPpe) > sections > fields. name is the input name to send the field back with. A section of kind fields has fields to draw; a section of kind list (certificates, items) has rows, and row_fields for adding one. Every field carries the saved value, or null when nothing is stored. Fields with editable false are read only (employee ID, role, crew and the work eligibility check). Fields with sensitive true come masked. The banking section also has verification: verified, pending or null. New database columns appear automatically in a "more" section.',
+                        'params' => [],
+                        'response' => self::ok('Profile form fetched.', ['form' => [
+                            'user_id' => 42, 'employee_id' => 'EMP-0042', 'name' => 'Muhammad Ali', 'sign_in_email' => 'worker@example.com', 'role' => 'Worker', 'status' => 'active',
+                            'completion' => 61, 'filled_fields' => 30, 'missing_fields' => 35,
+                            'tabs' => [
+                                ['key' => 'workerInfo', 'title' => 'Worker Info', 'sections' => [['key' => 'personal', 'kind' => 'fields', 'title' => 'Personal & contact information', 'hint' => null, 'editable' => true, 'fields' => [
+                                    ['key' => 'first_name', 'name' => 'workerInfo[first_name]', 'label' => 'First name', 'type' => 'text', 'required' => true, 'editable' => true, 'sensitive' => false, 'options' => null, 'hint' => null, 'detected' => false, 'value' => 'Muhammad', 'filled' => true],
+                                    ['key' => 'transportation', 'name' => 'workerInfo[transportation]', 'label' => 'Transportation', 'type' => 'select', 'required' => true, 'editable' => true, 'sensitive' => false, 'options' => [['value' => 'Own vehicle', 'label' => 'Own vehicle'], ['value' => 'Public transit', 'label' => 'Public transit']], 'hint' => null, 'detected' => false, 'value' => 'Own vehicle', 'filled' => true],
+                                ]]]],
+                                ['key' => 'bankDetails', 'title' => 'Bank Details', 'sections' => [['key' => 'banking', 'kind' => 'fields', 'title' => 'Payroll & banking', 'hint' => 'Sensitive details are masked. Changes require verification.', 'editable' => true, 'verification' => 'verified', 'fields' => [
+                                    ['key' => 'account_number', 'name' => 'bankDetails[account_number]', 'label' => 'Account number', 'type' => 'text', 'required' => false, 'editable' => true, 'sensitive' => true, 'options' => null, 'hint' => null, 'detected' => false, 'value' => '•••• 4821', 'filled' => true],
+                                ]]]],
+                                ['key' => 'tradesSafety', 'title' => 'Trades & Safety', 'sections' => [['key' => 'trade', 'kind' => 'fields', 'title' => 'Trade & experience', 'hint' => null, 'editable' => true, 'fields' => [
+                                    ['key' => 'skills', 'name' => 'tradesSafety[skills]', 'label' => 'Additional skills', 'type' => 'tags', 'required' => false, 'editable' => true, 'sensitive' => false, 'options' => null, 'hint' => 'Type a skill and press Enter.', 'detected' => false, 'value' => ['Framing', 'Formwork'], 'filled' => true],
+                                ]]]],
+                            ],
+                        ]]),
+                        'errors' => [$auth401, $inactive],
+                    ],
+                    [
+                        'title' => 'Update profile', 'method' => 'POST', 'path' => 'profile/update', 'auth' => true,
+                        'description' => 'Saves the form of all tabs in one request. Group the values by tab: workerInfo, bankDetails, tradesSafety, availability, officeUse, toolsPpe. In form-data that is bankDetails[account_number]; every field of the form has this as its name. Anything missing, null or empty keeps its stored value. If one value is wrong nothing is saved, and the error has the same path, e.g. bankDetails.account_number. Use multipart/form-data when there are files. Changed bank details wait for verification by the office.',
                         'params' => [
-                            self::p('<field key>', 'body', 'string', false, 'Any key from GET /profile/form with editable true, e.g. first_name, dob, bank_name.'),
-                            self::p('remove_<key>', 'body', 'boolean', false, 'File fields only: 1 deletes the stored file.'),
+                            self::p('workerInfo[...]', 'body', 'object', false, 'first_name, last_name, phone, city, province, emergency_contact_name, sign_in_email, ...'),
+                            self::p('bankDetails[...]', 'body', 'object', false, 'payment_method, bank_name, account_number, sin, void_cheque_file (file), ...'),
+                            self::p('tradesSafety[...]', 'body', 'object', false, 'primary_trade, trade_level, skills (list), site_orientation, ... New certificates: certificates[0][name] and certificates[0][file] required.'),
+                            self::p('availability[...]', 'body', 'object', false, 'availability_mon to availability_sun (available or off), willing_hours, ...'),
+                            self::p('officeUse[...]', 'body', 'object', false, 'job_position, wage, drivers_license_class, drivers_license_file (file), ...'),
+                            self::p('toolsPpe[acknowledge_items]', 'body', 'array', false, 'Ids of issued tools the employee signs for.'),
+                            self::p('<tab>[remove_<file field>]', 'body', 'boolean', false, '1 deletes a stored file, e.g. bankDetails[remove_void_cheque_file].'),
+                            self::p('clear_fields', 'body', 'array', false, 'Keys of fields to empty on purpose, e.g. ["dob"]. Not for required fields.'),
                         ],
-                        'body' => ['first_name' => 'Sara', 'dob' => '1995-04-12', 'city' => 'Lahore'],
-                        'response' => self::ok('Profile saved.', ['form' => ['user_id' => 7, 'completion' => 20, 'sections' => ['...']]]),
-                        'errors' => [$auth401, [422, 'validation_failed', 'A value does not match the field type']],
+                        'body' => ['workerInfo' => ['first_name' => 'Muhammad', 'city' => 'Calgary'], 'bankDetails' => ['bank_name' => 'Sample Bank', 'account_number' => '000000004821'], 'tradesSafety' => ['skills' => ['Framing', 'Formwork']], 'availability' => ['availability_sun' => 'off']],
+                        'response' => self::ok('Profile updated.', ['updated_fields' => ['workerInfo.city', 'bankDetails.bank_name', 'tradesSafety.skills'], 'ignored_fields' => [], 'form' => ['tabs' => ['...']]]),
+                        'errors' => [$auth401, [422, 'validation_failed', 'A value does not match its field']],
                     ],
                     [
                         'title' => 'Change password', 'method' => 'PUT', 'path' => 'profile/password', 'auth' => true,

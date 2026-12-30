@@ -7,12 +7,13 @@ use App\Models\EmployeeProfile;
 use App\Support\ApiResponse;
 use App\Support\EmployeeProfileSections;
 use App\Support\ProfileForm;
+use App\Support\ProfileSubmission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
-/** The signed-in employee's own HR profile as a dynamic form (view + submit). */
+/** The signed-in employee's own profile, with the same tabs as the admin panel: look at it, open it as a form, save it. */
 class EmployeeProfileController extends Controller
 {
     protected function profile(Request $request): EmployeeProfile
@@ -20,56 +21,43 @@ class EmployeeProfileController extends Controller
         return EmployeeProfile::firstOrCreate(['user_id' => $request->user()->id]);
     }
 
+    /** Read only: labels and readable values. */
     public function show(Request $request): JsonResponse
+    {
+        return ApiResponse::success('Profile fetched.', ['profile' => ProfileForm::show($request->user(), $this->profile($request))]);
+    }
+
+    /** Every field of every tab with its type, options and saved value. */
+    public function form(Request $request): JsonResponse
     {
         return ApiResponse::success('Profile form fetched.', ['form' => ProfileForm::build($request->user(), $this->profile($request))]);
     }
 
-    /** Saves the fields that were sent; fields that are not sent stay as they are. */
-    public function submit(Request $request): JsonResponse
+    /** Saves the form. Anything missing or empty keeps its stored value. */
+    public function update(Request $request): JsonResponse
     {
         $user = $request->user();
         $profile = $this->profile($request);
-        $fields = collect(ProfileForm::fields())->whereIn('key', ProfileForm::editableKeys())->keyBy('key');
+        $result = ProfileSubmission::save($request, $user, $profile);
 
-        $rules = [];
-        foreach ($fields as $key => $f) {
-            $rules[$key] = ['sometimes', ...array_map(fn ($r) => $r === 'required' ? 'filled' : $r, $f['rules'])];
-            if ($f['type'] === 'file') {
-                $rules["remove_{$key}"] = ['nullable', 'boolean'];
-            }
-        }
-        $data = $request->validate($rules);
-
-        $values = [];
-        foreach ($fields as $key => $f) {
-            if ($f['type'] === 'file') {
-                $current = $profile->{$key};
-                if ($request->hasFile($key)) {
-                    $current && Storage::delete($current);
-                    $values[$key] = $request->file($key)->store("employees/{$user->id}");
-                } elseif ($request->boolean("remove_{$key}") && $current) {
-                    Storage::delete($current);
-                    $values[$key] = null;
-                }
-
-                continue;
-            }
-            if ($request->exists($key)) {
-                $values[$key] = filled($data[$key] ?? null) ? trim((string) $data[$key]) : null;
-            }
-        }
-        // forceFill: columns added later are not in the model's cached column list yet
-        $profile->forceFill($values)->save();
-
-        return ApiResponse::success('Profile saved.', ['form' => ProfileForm::build($user, $profile->fresh())]);
+        return ApiResponse::success($result['updated'] ? 'Profile updated.' : 'Nothing was changed.', [
+            'updated_fields' => $result['updated'],
+            'ignored_fields' => $result['ignored'],
+            'form' => ProfileForm::build($user->fresh(), $profile->fresh()),
+        ]);
     }
 
+    /** The links inside show and form: a file field by its key, or certificate-<id>. */
     public function file(Request $request, string $field)
     {
-        abort_unless(in_array($field, EmployeeProfileSections::fileFields(), true), 404);
-        $path = $this->profile($request)->{$field};
-        abort_unless($path && str_starts_with($path, "employees/{$request->user()->id}/") && Storage::exists($path), 404);
+        $user = $request->user();
+        if (preg_match('/^certificate-(\d+)$/', $field, $m)) {
+            $path = $user->certificates()->findOrFail($m[1])->file_path;
+        } else {
+            abort_unless(in_array($field, EmployeeProfileSections::fileFields(), true), 404);
+            $path = $this->profile($request)->{$field};
+        }
+        abort_unless($path && str_starts_with($path, "employees/{$user->id}/") && Storage::exists($path), 404);
 
         return Storage::download($path, Str::slug(str_replace('_file', '', $field)).'.'.pathinfo($path, PATHINFO_EXTENSION), ['X-Content-Type-Options' => 'nosniff']);
     }

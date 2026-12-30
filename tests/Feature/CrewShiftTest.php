@@ -97,6 +97,7 @@ $json = $this->getJson(route('admin.crews.shifts', [$crew, 'week' => '2026-12-24
 
     public function test_own_data_scope_only_shows_and_touches_own_shifts(): void
     {
+        $this->travelTo('2026-12-22 10:00'); // the shifts below are in this week
         [$admin, $crew, $rs] = $this->setUpCrew();
         $row = fn (array $x = []) => array_merge(['id' => '', 'type' => 'runsheet', 'date' => '2026-12-21', 'runsheet_id' => $rs->id, 'shift_name' => 'A', 'start_time' => '08:00', 'end_time' => '16:00'], $x);
         $save = fn (array $shifts) => ['week_start_date' => '2026-12-21', 'shifts' => $shifts];

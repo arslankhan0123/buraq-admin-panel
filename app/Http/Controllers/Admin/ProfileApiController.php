@@ -25,9 +25,9 @@ class ProfileApiController extends Controller
 
         // A sample of the real response, using the signed-in admin's own (usually empty) profile.
         $sample = ProfileForm::build(Auth::user(), new EmployeeProfile(['user_id' => Auth::id()]));
-        $first = array_slice($sample['sections'], 0, 1);
-        $first[0]['fields'] = array_slice($first[0]['fields'], 0, 3);
-        $sample['sections'] = $first;
+        $sample['tabs'] = array_slice($sample['tabs'], 0, 1);
+        $sample['tabs'][0]['sections'] = array_slice($sample['tabs'][0]['sections'], 0, 1);
+        $sample['tabs'][0]['sections'][0]['fields'] = array_slice($sample['tabs'][0]['sections'][0]['fields'], 0, 3);
 
         return view('admin.settings.profile-api', [
             'sections' => $sections,
@@ -46,6 +46,9 @@ class ProfileApiController extends Controller
         abort_if($user->isMasterAdmin() && ! Auth::user()->isMasterAdmin(), 404);
         abort_unless(Auth::user()->canSee('users', $user), 404);
 
-        return response()->json(['name' => $user->name, 'form' => ProfileForm::build($user, EmployeeProfile::firstOrNew(['user_id' => $user->id]))]);
+        // The preview leaves out the tabs the person looking at it may not open on the profile page either.
+        $without = array_keys(array_diff_key(EmployeeProfileSections::TABS, EmployeeProfileSections::tabsFor(Auth::user())));
+
+        return response()->json(['name' => $user->name, 'form' => ProfileForm::build($user, EmployeeProfile::firstOrNew(['user_id' => $user->id]), $without)]);
     }
 }

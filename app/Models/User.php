@@ -32,7 +32,7 @@ class User extends Authenticatable
      * @var array<string, array{label: string, actions: array<string, string>}>
      */
     public const MODULES = [
-        'users' => ['label' => 'Users', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete', 'profile' => 'Employee profile (HR details, documents)']],
+        'users' => ['label' => 'Users', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete', 'profile' => 'Employee profile', 'payroll' => 'Profile: bank details', 'hr' => 'Profile: office use (HR)']],
         'companies' => ['label' => 'Companies', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
         'sites' => ['label' => 'Sites', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
         'runsheets' => ['label' => 'Runsheets', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
@@ -89,6 +89,11 @@ class User extends Authenticatable
     {
         $keys = array_values(array_intersect(self::allPermissions(), $keys));
 
+        // The bank and office tabs live on the employee profile page.
+        if (array_intersect(['users.payroll', 'users.hr'], $keys) && ! in_array('users.profile', $keys, true)) {
+            $keys[] = 'users.profile';
+        }
+
         foreach ($keys as $key) {
             [$module] = explode('.', $key);
             if (isset(self::MODULES[$module]['actions']['view']) && ! in_array("{$module}.view", $keys, true)) {
@@ -109,6 +114,27 @@ class User extends Authenticatable
             'shift_weeks' => 'array',
             'password' => 'hashed',
         ];
+    }
+
+    /** The employee number shown to people, e.g. EMP-0042. */
+    public function employeeCode(): string
+    {
+        return 'EMP-'.str_pad((string) $this->id, 4, '0', STR_PAD_LEFT);
+    }
+
+    public function employeeProfile(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(EmployeeProfile::class);
+    }
+
+    public function certificates(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(EmployeeCertificate::class);
+    }
+
+    public function items(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(EmployeeItem::class);
     }
 
     public function isActive(): bool

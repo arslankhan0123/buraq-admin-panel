@@ -20,12 +20,12 @@ Route::name('api.')->group(function () {
     Route::middleware(['api.token', 'throttle:120,1'])->group(function () {
         Route::post('logout', [Api\AuthController::class, 'logout'])->name('logout');
 
-        Route::get('profile', [Api\ProfileController::class, 'show'])->name('profile');
-        Route::put('profile', [Api\ProfileController::class, 'update'])->name('profile.update');
-        Route::get('profile/form', [Api\EmployeeProfileController::class, 'show'])->name('profile.form');
-        Route::post('profile/form', [Api\EmployeeProfileController::class, 'submit'])->name('profile.form.submit');
-        Route::get('profile/files/{field}', [Api\EmployeeProfileController::class, 'file'])->where('field', '[a-z0-9_]+')->name('profile.file');
+        Route::get('profile/show', [Api\EmployeeProfileController::class, 'show'])->name('profile.show');
+        Route::get('profile/form', [Api\EmployeeProfileController::class, 'form'])->name('profile.form');
+        Route::post('profile/update', [Api\EmployeeProfileController::class, 'update'])->name('profile.update');
         Route::put('profile/password', [Api\ProfileController::class, 'password'])->name('profile.password');
+        // Target of the file links inside show and form
+        Route::get('profile/files/{field}', [Api\EmployeeProfileController::class, 'file'])->where('field', '[a-z0-9_-]+')->name('profile.file');
 
         Route::get('companies', [Api\CompanyController::class, 'index'])->name('companies.index');
         Route::get('companies/{id}', [Api\CompanyController::class, 'show'])->whereNumber('id')->name('companies.show');

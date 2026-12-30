@@ -65,17 +65,17 @@ class MobileApiTest extends TestCase
         $user = $this->makeUser();
         $token = $this->login();
 
-        $this->withToken($token)->getJson('/api/profile')->assertOk();
+        $this->withToken($token)->getJson('/api/profile/show')->assertOk();
 
         $user->update(['status' => 'inactive']);
-        $this->withToken($token)->getJson('/api/profile')->assertStatus(403)->assertJsonPath('code', 'user_inactive');
+        $this->withToken($token)->getJson('/api/profile/show')->assertStatus(403)->assertJsonPath('code', 'user_inactive');
         $this->postJson('/api/login', ['email' => 'sara@buraq.test', 'password' => 'user-pass-123'])
             ->assertStatus(403)->assertJsonPath('code', 'user_inactive');
     }
 
     public function test_protected_routes_need_a_valid_token(): void
     {
-        $this->getJson('/api/profile')->assertStatus(401);
+        $this->getJson('/api/profile/show')->assertStatus(401);
         $this->withToken('1|garbage')->getJson('/api/sites')->assertStatus(401);
         $this->withToken('not-a-token')->getJson('/api/companies')->assertStatus(401);
     }
@@ -86,7 +86,7 @@ class MobileApiTest extends TestCase
         $token = $this->login();
         ApiToken::query()->update(['expires_at' => now()->subMinute()]);
 
-        $this->withToken($token)->getJson('/api/profile')->assertStatus(401);
+        $this->withToken($token)->getJson('/api/profile/show')->assertStatus(401);
     }
 
     public function test_companies_and_sites_are_listed_and_searchable(): void
@@ -116,15 +116,16 @@ class MobileApiTest extends TestCase
         $this->makeUser('omar@buraq.test');
         $token = $this->login();
 
-        $this->withToken($token)->getJson('/api/profile')->assertOk()->assertJsonPath('data.user.name', 'Sara');
+        $this->withToken($token)->getJson('/api/profile/show')->assertOk()->assertJsonPath('data.profile.name', 'Sara');
 
-        $this->withToken($token)->putJson('/api/profile', ['name' => 'Sara Khan', 'phone' => '+92 300 1234567'])
-            ->assertOk()->assertJsonPath('data.user.name', 'Sara Khan')->assertJsonPath('data.user.phone', '+92 300 1234567');
+        $this->withToken($token)->postJson('/api/profile/update', ['last_name' => 'Khan', 'phone' => '+92 300 1234567'])
+            ->assertOk()->assertJsonPath('data.form.name', 'Sara Khan');
+        $this->assertSame('+92 300 1234567', User::where('email', 'sara@buraq.test')->value('phone'));
 
-        $this->withToken($token)->putJson('/api/profile', ['email' => 'omar@buraq.test'])
-            ->assertStatus(422)->assertJsonValidationErrors('email');
+        $this->withToken($token)->postJson('/api/profile/update', ['sign_in_email' => 'omar@buraq.test'])
+            ->assertStatus(422)->assertJsonValidationErrors(['workerInfo.sign_in_email']);
 
-        $this->withToken($token)->putJson('/api/profile', ['email' => 'sara.k@buraq.test'])->assertOk();
+        $this->withToken($token)->postJson('/api/profile/update', ['sign_in_email' => 'sara.k@buraq.test'])->assertOk();
         $this->postJson('/api/login', ['email' => 'sara.k@buraq.test', 'password' => 'user-pass-123'])->assertOk();
         $this->postJson('/api/login', ['email' => 'sara@buraq.test', 'password' => 'user-pass-123'])->assertStatus(401);
     }
@@ -140,8 +141,8 @@ class MobileApiTest extends TestCase
         $this->withToken($phone)->putJson('/api/profile/password', ['current_password' => 'user-pass-123', 'password' => 'new-password-1', 'password_confirmation' => 'new-password-1'])
             ->assertOk();
 
-        $this->withToken($phone)->getJson('/api/profile')->assertOk();
-        $this->withToken($tablet)->getJson('/api/profile')->assertStatus(401);
+        $this->withToken($phone)->getJson('/api/profile/show')->assertOk();
+        $this->withToken($tablet)->getJson('/api/profile/show')->assertStatus(401);
         $this->postJson('/api/login', ['email' => 'sara@buraq.test', 'password' => 'new-password-1'])->assertOk();
     }
 
@@ -151,7 +152,7 @@ class MobileApiTest extends TestCase
         $token = $this->login();
 
         $this->withToken($token)->postJson('/api/logout')->assertOk();
-        $this->withToken($token)->getJson('/api/profile')->assertStatus(401);
+        $this->withToken($token)->getJson('/api/profile/show')->assertStatus(401);
     }
 
     public function test_location_updates_are_stored(): void
@@ -223,7 +224,7 @@ class MobileApiTest extends TestCase
         $token = $this->login($this->makeUser()->email);
 
         $this->withToken($token)->getJson('/api/companies')->assertJsonStructure(['status', 'message', 'data' => ['count', 'companies', 'pagination']])->assertJsonPath('status', 'Success');
-        $this->withToken($token)->getJson('/api/profile')->assertJsonStructure(['status', 'message', 'data' => ['user']]);
+        $this->withToken($token)->getJson('/api/profile/show')->assertJsonStructure(['status', 'message', 'data' => ['profile']]);
         $this->withToken($token)->postJson('/api/logout')->assertOk()->assertJsonPath('status', 'Success')->assertJsonStructure(['status', 'message', 'data']);
 
         // Errors share one shape too.
