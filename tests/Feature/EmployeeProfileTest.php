@@ -166,7 +166,7 @@ class EmployeeProfileTest extends TestCase
         EmployeeProfile::create(['user_id' => $guard->id, 'void_cheque_file' => "employees/{$guard->id}/x.pdf", 'account_number' => '55554444']);
         Storage::put("employees/{$guard->id}/x.pdf", 'x');
         \App\Models\EmployeeProfileLog::record($guard, null, 'bank', 'Bank details verified');
-        $viewer = User::factory()->permitted(['users.view', 'users.profile', 'settings.hr'])->create();
+        $viewer = User::factory()->permitted(['users.view', 'users.profile', 'settings.profile_api'])->create();
         $this->actingAs($viewer);
 
         $this->page($guard, 'overview')->assertOk()->assertDontSee('Bank Details')->assertDontSee('Office Use');
@@ -474,6 +474,57 @@ class EmployeeProfileTest extends TestCase
         $this->page($user, 'worker')->assertOk()->assertSee('Blood Group');
     }
 
+    public function test_settings_decide_which_fields_the_app_gets_and_may_change(): void
+    {
+        $admin = $this->admin();
+        $user = User::factory()->create(['email' => 'w@x.test']);
+        $h = ['Authorization' => 'Bearer '.$this->appToken($user), 'Accept' => 'application/json'];
+        EmployeeProfile::create(['user_id' => $user->id, 'wage' => '26', 'city' => 'Calgary', 'bank_name' => 'RBC', 'account_number' => '99887766', 'void_cheque_file' => "employees/{$user->id}/v.pdf"]);
+        Storage::put("employees/{$user->id}/v.pdf", 'x');
+        \App\Models\EmployeeProfileLog::record($user, $admin, 'office', 'Office Use updated', [['field' => 'Hourly rate', 'old' => '20', 'new' => '26']]);
+        \App\Models\EmployeeProfileLog::record($user, $admin, 'worker', 'Worker Info updated', [['field' => 'City', 'old' => null, 'new' => 'Calgary']]);
+
+        $catalog = collect(\App\Support\ProfileForm::catalog());
+        $ids = fn (array $s) => $s['kind'] === 'list' ? [$s['key']] : array_column($s['fields'], 'key');
+        $all = $catalog->flatMap(fn ($t) => $t['sections'])->flatMap($ids)->all();
+        $office = $catalog->firstWhere('key', 'officeUse')['sections'];
+        $officeIds = collect($office)->flatMap($ids)->all();
+        $this->assertContains('certificates', $all);
+
+        // the whole office tab and two bank fields off; city, sign-in email and certificates view only
+        $this->actingAs($admin)->put(route('admin.settings.profile-api.update'), [
+            'known' => $all, 'show' => array_values(array_diff($all, $officeIds, ['account_number', 'void_cheque_file'])), 'edit' => array_values(array_diff($all, ['city', 'sign_in_email', 'certificates'])),
+        ])->assertSessionHas('success');
+        $this->get(route('admin.settings.profile-api'))->assertOk()->assertSee('Payroll &amp; banking', false);
+
+        $tabs = $this->getJson('/api/profile/form', $h)->assertOk()->json('data.form.tabs');
+        $this->assertSame(['workerInfo', 'bankDetails', 'tradesSafety', 'availability', 'toolsPpe'], array_column($tabs, 'key'));
+        $fields = collect($tabs)->flatMap(fn ($t) => $t['sections'])->flatMap(fn ($s) => $s['fields'])->keyBy('key');
+        $this->assertFalse($fields->has('account_number'));
+        $this->assertTrue($fields->has('bank_name'));
+        $this->assertFalse($fields['city']['editable']);
+
+        // the read-only view and the history do not give it away either, nor does the file link
+        $this->getJson('/api/profile/show', $h)->assertOk()->assertDontSee('Hourly rate')->assertDontSee('Office Use')->assertDontSee('7766')->assertSee('Worker Info updated');
+        $this->getJson('/api/profile/files/void_cheque_file', $h)->assertNotFound();
+
+        // sending them anyway changes nothing
+        $this->post('/api/profile/update', ['officeUse' => ['wage' => '99'], 'workerInfo' => ['city' => 'Edmonton', 'sign_in_email' => 'x@y.test'], 'bankDetails' => ['account_number' => '1', 'bank_name' => 'TD'],
+            'tradesSafety' => ['certificates' => [['name' => 'A', 'file' => UploadedFile::fake()->create('c.pdf', 1)]]]], $h)->assertOk()->assertJsonPath('data.updated_fields', ['bankDetails.bank_name']);
+        $p = EmployeeProfile::where('user_id', $user->id)->first();
+        $this->assertSame(['26', 'Calgary', '99887766', 'TD', 'w@x.test', 0], [$p->wage, $p->city, $p->account_number, $p->bank_name, $user->fresh()->email, $user->certificates()->count()]);
+
+        // the panel itself still has everything
+        $this->page($user, 'office')->assertOk()->assertSee('Hourly rate');
+        $plain = User::factory()->permitted(['users.view'])->create();
+        $this->actingAs($plain)->put(route('admin.settings.profile-api.update'), ['known' => $all])->assertForbidden();
+
+        // everything off is possible too
+        $this->actingAs($admin)->put(route('admin.settings.profile-api.update'), ['known' => $all]);
+        $this->getJson('/api/profile/form', $h)->assertOk()->assertJsonPath('data.form.tabs', []);
+        $this->get(route('admin.settings.profile-api'))->assertOk();
+    }
+
     public function test_profile_api_page_needs_the_hr_permission(): void
     {
         $this->admin();
@@ -490,5 +541,49 @@ class EmployeeProfileTest extends TestCase
         $this->actingAs($admin)->get(route('admin.settings.profile-api'))->assertOk()->assertSee('Mobile preview')->assertSee('Preview Person');
         $this->getJson(route('admin.settings.profile-api.preview', $u))->assertOk()->assertJsonPath('name', 'Preview Person')
             ->assertJsonPath('form.tabs.0.sections.0.fields.0.value', 'Zed');
+    }
+
+    public function test_profile_api_page_has_its_own_permission(): void
+    {
+        $hr = User::factory()->permitted(['settings.hr'])->create();
+        $this->actingAs($hr)->get(route('admin.settings.profile-api'))->assertForbidden();
+        $this->get(route('admin.settings.hr'))->assertOk()->assertDontSee(route('admin.settings.profile-api'));
+
+        $api = User::factory()->permitted(['settings.profile_api'])->create();
+        $this->actingAs($api)->get(route('admin.settings.profile-api'))->assertOk();
+        $this->get(route('admin.settings.hr'))->assertForbidden();
+
+        $admin = $this->admin();
+        $this->actingAs($admin)->get(route('admin.users.edit', $hr))->assertOk()->assertSee('settings.profile_api')->assertSee('Profile API (what the app shows)');
+    }
+
+    public function test_approved_by_is_chosen_from_the_users_without_master_admins(): void
+    {
+        $admin = $this->admin();
+        $boss = User::factory()->create(['name' => 'Bilal Boss']);
+        $worker = User::factory()->create();
+        $h = ['Authorization' => 'Bearer '.$this->appToken($worker)];
+        $field = fn () => collect($this->getJson('/api/profile/form', $h)->assertOk()->json('data.form.tabs'))
+            ->flatMap(fn ($t) => $t['sections'])->flatMap(fn ($s) => $s['fields'])->firstWhere('key', 'approved_by');
+
+        $f = $field();
+        $this->assertSame('select', $f['type']);
+        $this->assertContains(['value' => (string) $boss->id, 'label' => 'Bilal Boss'], $f['options']);
+        $this->assertNotContains((string) $admin->id, array_column($f['options'], 'value'));
+
+        $this->postJson('/api/profile/update', ['tradesSafety' => ['approved_by' => $admin->id]], $h)->assertStatus(422);
+        $this->postJson('/api/profile/update', ['tradesSafety' => ['approved_by' => $boss->id]], $h)->assertOk();
+        $this->assertSame((string) $boss->id, $field()['value']);
+        $this->getJson('/api/profile/show', $h)->assertOk()->assertJsonFragment(['key' => 'approved_by', 'label' => 'Approved by', 'value' => 'Bilal Boss']);
+
+        // A name typed in earlier stays until another person is chosen.
+        $worker->employeeProfile()->update(['approved_by' => '7 Kamran']);
+        $this->assertContains(['value' => '7 Kamran', 'label' => '7 Kamran'], $field()['options']);
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($admin);
+        $this->save($worker, 'trades', ['approved_by' => '7 Kamran', 'experience_years' => '4'])->assertSessionHasNoErrors();
+        $this->assertSame('7 Kamran', $worker->employeeProfile()->first()->approved_by);
+        $this->save($worker, 'trades', ['approved_by' => $boss->id])->assertSessionHasNoErrors();
+        $this->assertSame((string) $boss->id, (string) $worker->employeeProfile()->first()->approved_by);
     }
 }

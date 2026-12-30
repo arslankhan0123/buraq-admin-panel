@@ -182,8 +182,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active'])->group(fu
         Route::get('templates/{tax}/file', 'templateFile')->whereNumber('tax')->name('.templates.file');
     });
 
-    Route::get('settings/profile-api', [Admin\ProfileApiController::class, 'index'])->middleware('can:settings.hr')->name('settings.profile-api');
-    Route::get('settings/profile-api/preview/{user}', [Admin\ProfileApiController::class, 'preview'])->middleware('can:settings.hr')->name('settings.profile-api.preview');
+    Route::get('settings/profile-api', [Admin\ProfileApiController::class, 'index'])->middleware('can:settings.profile_api')->name('settings.profile-api');
+    Route::put('settings/profile-api', [Admin\ProfileApiController::class, 'update'])->middleware('can:settings.profile_api')->name('settings.profile-api.update');
+    Route::get('settings/profile-api/preview/{user}', [Admin\ProfileApiController::class, 'preview'])->middleware('can:settings.profile_api')->name('settings.profile-api.preview');
 
     Route::middleware('can:settings.maintenance')->group(function () {
         Route::get('settings/maintenance', [Admin\SettingsController::class, 'maintenance'])->name('settings.maintenance');

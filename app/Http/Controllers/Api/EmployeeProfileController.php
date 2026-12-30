@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\EmployeeProfile;
 use App\Support\ApiResponse;
+use App\Support\AppProfileFields;
 use App\Support\EmployeeProfileSections;
 use App\Support\ProfileForm;
 use App\Support\ProfileSubmission;
@@ -51,6 +52,8 @@ class EmployeeProfileController extends Controller
     public function file(Request $request, string $field)
     {
         $user = $request->user();
+        $id = str_starts_with($field, 'certificate-') ? 'certificates' : $field;
+        abort_if(in_array($id, AppProfileFields::hidden(), true), 404);
         if (preg_match('/^certificate-(\d+)$/', $field, $m)) {
             $path = $user->certificates()->findOrFail($m[1])->file_path;
         } else {

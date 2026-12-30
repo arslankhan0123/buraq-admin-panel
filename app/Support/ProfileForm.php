@@ -60,7 +60,23 @@ class ProfileForm
     /** @return array<string, array> definitions of the fields the employee may change from the app */
     public static function editable(): array
     {
-        return array_filter(self::visible(), fn ($f) => self::isEditable($f));
+        $blocked = [...AppProfileFields::hidden(), ...AppProfileFields::locked()];
+        $sections = AppProfileFields::hiddenSections();
+
+        return array_filter(self::visible(), fn ($f, $key) => self::isEditable($f) && ! in_array($key, $blocked, true) && ! in_array($f['section'], $sections, true), ARRAY_FILTER_USE_BOTH);
+    }
+
+    /**
+     * Every tab, section and field that can go to the app, whatever is switched on or off: the choices of Settings → Profile API.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function catalog(): array
+    {
+        $tabs = self::full(new User, new EmployeeProfile)['tabs'];
+        $tabs[] = ['key' => 'history', 'title' => 'History', 'sections' => [['key' => 'history', 'title' => 'History of changes', 'hint' => 'Only in GET /profile/show.', 'editable' => false, 'kind' => 'list', 'fields' => []]]];
+
+        return $tabs;
     }
 
     /** Tabs of the panel that the app fills in, in this order. */
@@ -118,21 +134,67 @@ class ProfileForm
             ['key' => 'certificates', 'name' => self::inputName('trades', 'certificates'), 'tab' => 'trades', 'title' => 'Training & certificates', 'hint' => 'New certificates wait for review by the office.', 'editable' => true, 'kind' => 'list', 'fields' => [],
                 'rows' => $user->certificates()->orderBy('name')->get()->map(fn ($c) => self::certificate($c))->all(),
                 'row_fields' => [$input('name', 'Certificate', 'text', true), $input('issued_on', 'Issued', 'date', false), $input('expires_on', 'Expiry', 'date', false), $input('file', 'Document', 'file', true)]],
-            ['key' => 'items', 'name' => self::inputName('tools', 'acknowledge_items'), 'tab' => 'tools', 'title' => 'Issued tools & protective equipment', 'hint' => 'Send the ids you received as acknowledge_items to sign for them.', 'editable' => false, 'kind' => 'list', 'fields' => [],
+            ['key' => 'items', 'name' => self::inputName('tools', 'acknowledge_items'), 'tab' => 'tools', 'title' => 'Issued tools & protective equipment', 'hint' => 'Send the ids you received as acknowledge_items to sign for them.', 'editable' => true, 'kind' => 'list', 'fields' => [],
                 'rows' => $user->items()->orderByRaw('returned_on is not null')->orderByDesc('issued_on')->orderByDesc('id')->get()->map(fn ($i) => self::item($i))->all(),
                 'row_fields' => []],
         ];
     }
 
     /**
-     * The full form with the user's saved values.
+     * The form with the user's saved values, as far as Settings → Profile API lets the app see it.
      *
      * @param  list<string>  $without  tabs to leave out (the panel preview hides what its viewer may not open)
      */
     public static function build(User $user, EmployeeProfile $profile, array $without = []): array
     {
-        $sections = [];
+        $form = self::full($user, $profile, $without);
+        $hidden = AppProfileFields::hidden();
+        $locked = AppProfileFields::locked();
+        $off = AppProfileFields::hiddenSections();
+        $gone = $hidden;
         $filled = $total = 0;
+
+        foreach ($form['tabs'] as &$tab) {
+            foreach ($tab['sections'] as $i => &$s) {
+                if (in_array($s['key'], $off, true) || ($s['kind'] === 'list' && in_array($s['key'], $hidden, true))) {
+                    $gone = [...$gone, ...array_column($s['fields'], 'key')];
+                    unset($tab['sections'][$i]);
+
+                    continue;
+                }
+                if ($s['kind'] === 'list') {
+                    $s['editable'] = $s['editable'] && ! in_array($s['key'], $locked, true);
+
+                    continue;
+                }
+                $s['fields'] = array_values(array_filter($s['fields'], fn ($f) => ! in_array($f['key'], $hidden, true)));
+                foreach ($s['fields'] as &$f) {
+                    $f['editable'] = $f['editable'] && ! in_array($f['key'], $locked, true);
+                    $filled += $f['filled'] ? 1 : 0;
+                    $total++;
+                }
+                unset($f);
+                $s['editable'] = in_array(true, array_column($s['fields'], 'editable'), true);
+                if (! $s['fields']) {
+                    unset($tab['sections'][$i]);
+                }
+            }
+            unset($s);
+            $tab['sections'] = array_values($tab['sections']);
+        }
+        unset($tab);
+        $form['tabs'] = array_values(array_filter($form['tabs'], fn ($t) => $t['sections'] !== []));
+
+        // The summary on top repeats some account fields: they follow the same switches.
+        $form = array_diff_key($form, array_flip(array_intersect(['employee_id', 'sign_in_email', 'role'], $gone)));
+
+        return ['completion' => $profile->completion($gone), 'filled_fields' => $filled, 'missing_fields' => $total - $filled] + $form;
+    }
+
+    /** Everything, before the switches of Settings → Profile API are applied. */
+    protected static function full(User $user, EmployeeProfile $profile, array $without = []): array
+    {
+        $sections = [];
         $defs = EmployeeProfileSections::fields();
 
         foreach (EmployeeProfileSections::all() as $sKey => $section) {
@@ -181,8 +243,6 @@ class ProfileForm
 
             $f['value'] = $value;
             $f['filled'] = $value !== null;
-            $filled += $f['filled'] ? 1 : 0;
-            $total++;
 
             $sections[$f['section']]['fields'][] = collect($f)->except(['section'])->all();
         }
@@ -206,9 +266,6 @@ class ProfileForm
             'sign_in_email' => $user->email,
             'role' => $user->roleLabel(),
             'status' => $user->status,
-            'completion' => $profile->completion(),
-            'filled_fields' => $filled,
-            'missing_fields' => $total - $filled,
             // Everything the app has to draw: tab by tab, section by section, each field with its saved value.
             'tabs' => array_map(fn ($t) => ['key' => self::NAMES[$t], 'title' => EmployeeProfileSections::TABS[$t]['label'], 'sections' => $all->where('tab', $t)->map(fn ($s) => collect($s)->except('tab')->all())->values()->all()], $wanted),
         ];
@@ -232,7 +289,9 @@ class ProfileForm
             }
         }
         unset($tab, $s);
-        $form['tabs'][] = ['key' => 'history', 'title' => 'History', 'sections' => [['key' => 'history', 'title' => 'History', 'rows' => self::history($user)]]];
+        if (! in_array('history', AppProfileFields::hidden(), true)) {
+            $form['tabs'][] = ['key' => 'history', 'title' => 'History', 'sections' => [['key' => 'history', 'title' => 'History', 'rows' => self::history($user)]]];
+        }
 
         return $form;
     }
@@ -247,14 +306,26 @@ class ProfileForm
         return is_array($f['options']) && $value !== null ? (collect($f['options'])->firstWhere('value', $value)['label'] ?? $value) : $value;
     }
 
-    /** The newest changes. Edits of the internal notes stay between the office. */
+    /** The newest changes, without anything about the internal notes or what is switched off for the app. */
     protected static function history(User $user): array
     {
-        $hidden = collect(EmployeeProfileSections::fields())->filter(fn ($f) => $f[3]['hidden'] ?? false)->map(fn ($f) => $f[0])->all();
+        $off = AppProfileFields::hidden();
+        $sections = AppProfileFields::hiddenSections();
+        $isOff = fn ($f, $key) => ($f[3]['hidden'] ?? false) || in_array($key, $off, true) || in_array($f['section'], $sections, true);
 
-        return EmployeeProfileLog::with('actor')->where('user_id', $user->id)->orderByDesc('id')->limit(30)->get()
-            ->map(function ($log) use ($hidden) {
-                $changes = collect($log->changes)->reject(fn ($c) => in_array($c['field'], $hidden, true))->values()->all();
+        // The log keeps labels, so compare those; the tab keeps equal labels of different tabs apart.
+        $fields = collect(EmployeeProfileSections::fields());
+        $labels = $fields->filter($isOff)->map(fn ($f) => $f['tab'].'|'.$f[0])->values()
+            ->merge(collect(['crew' => 'office|Crew', 'sign_in_email' => 'worker|Sign-in email', 'role' => 'worker|Account role'])->only($off)->values())->all();
+        // A tab without any field left is not mentioned at all.
+        $tabs = $fields->reject($isOff)->pluck('tab')->unique()->values()->all();
+        in_array('items', $off, true) || $tabs[] = 'tools';
+
+        return EmployeeProfileLog::with('actor')->where('user_id', $user->id)->whereIn('tab', $tabs)
+            ->when(in_array('certificates', $off, true), fn ($q) => $q->where('action', 'not like', 'Certificate%'))
+            ->orderByDesc('id')->limit(30)->get()
+            ->map(function ($log) use ($labels) {
+                $changes = collect($log->changes)->reject(fn ($c) => in_array($log->tab.'|'.$c['field'], $labels, true))->values()->all();
 
                 return $log->changes && ! $changes ? null : ['action' => $log->action, 'by' => $log->actor?->name, 'at' => $log->created_at->toIso8601String(), 'changes' => $changes];
             })->filter()->values()->all();

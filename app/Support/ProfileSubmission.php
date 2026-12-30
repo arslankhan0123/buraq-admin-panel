@@ -29,6 +29,17 @@ class ProfileSubmission
         $request = self::flatten($original);
         $fields = ProfileForm::editable();
 
+        // The account email and the lists have their own switch in Settings → Profile API.
+        $off = [...AppProfileFields::hidden(), ...AppProfileFields::locked()];
+        $refused = [];
+        foreach (['sign_in_email' => 'sign_in_email', 'certificates' => 'certificates', 'items' => 'acknowledge_items'] as $id => $key) {
+            if (in_array($id, $off, true) && ($request->request->has($key) || $request->files->has($key))) {
+                $request->request->remove($key);
+                $request->files->remove($key);
+                $refused[] = $key;
+            }
+        }
+
         ProfileWriter::prepare($request, $fields);
         $rules = ProfileWriter::rules($fields, true) + [
             'clear_fields' => ['sometimes', 'array'],
@@ -77,7 +88,7 @@ class ProfileSubmission
 
         return [
             'updated' => array_map(self::path(...), $updated),
-            'ignored' => array_map(self::path(...), array_values(array_diff(array_keys($request->all()), $known))),
+            'ignored' => array_map(self::path(...), [...array_values(array_diff(array_keys($request->all()), $known)), ...$refused]),
         ];
     }
 

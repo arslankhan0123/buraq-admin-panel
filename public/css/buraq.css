@@ -870,3 +870,34 @@ input[type="file"].input::file-selector-button:hover { filter: brightness(1.1); 
     .hs-list li:not(:last-child)::before { left: 15px; top: 32px; }
     .hs-changes { grid-template-columns: 1fr; }
 }
+
+/* Settings → Profile API: what the app shows */
+.pp-tabs .af-count { font-size: 12px; font-weight: 600; opacity: .7; }
+.af-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.af-bar p { margin-right: auto; }
+.af-head { margin-bottom: 14px; }
+.af-head h3 { font-size: 17px; color: var(--text); }
+.af-head input:indeterminate { background-color: #0f766e !important; border-color: #0f766e !important; background-image: linear-gradient(#fff, #fff) !important; background-size: 9px 2px !important; }
+.af-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; }
+.af-field { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 10px; }
+.af-field .checkbox { flex: 1; min-width: 0; }
+.af-field .checkbox > span { min-width: 0; }
+.af-field b { font-weight: 600; color: var(--text); }
+.af-field i { color: var(--pink); font-style: normal; }
+.af-field small { display: block; font-size: 12px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.af-field.is-off { background: var(--surface-2); border-style: dashed; }
+.af-field.is-off b { color: var(--text-dim); text-decoration: line-through; }
+.af-field.is-off .af-edit { visibility: hidden; }
+.af-edit { flex: none; cursor: pointer; }
+.af-edit input { position: absolute; opacity: 0; }
+.af-edit span { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--text-muted); border: 1px solid var(--border-strong); }
+.af-edit .on, .af-edit input:checked ~ .off { display: none; }
+.af-edit input:checked ~ .on { display: inline-block; color: var(--primary); background: var(--grad-soft); border-color: var(--primary); }
+.af-edit input:focus-visible ~ span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.af-edit.is-fixed { cursor: default; opacity: .7; }
+.af-save { position: sticky; bottom: 14px; z-index: 5; display: flex; align-items: center; gap: 14px; padding: 12px 18px; background: var(--surface-solid); }
+.af-save .btn { margin-left: auto; }
+@media (max-width: 640px) { .af-grid { grid-template-columns: minmax(0, 1fr); } }
+/* Settings tabs scroll sideways when they do not fit */
+.tabs { max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
+.tabs a { flex: none; white-space: nowrap; }

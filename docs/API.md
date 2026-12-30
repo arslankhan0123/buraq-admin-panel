@@ -75,13 +75,13 @@ Revokes the current token. Send `{ "all_devices": true }` to revoke every token 
 
 ## Profile
 
-Four endpoints. The profile has the same tabs, sections and fields as **Users → Employee profile** in the admin panel.
+Four endpoints. The profile has the same tabs, sections and fields as **Users → Employee profile** in the admin panel. **Settings → Profile API** decides which of them the app gets and which it may change: a tab, section or field that is switched off is missing from the replies, and sending it anyway only lists it in `ignored_fields`. So draw what the reply contains and do not hard-code fields.
 
 ### GET `/profile/show`
 For looking at the profile. `data.profile.tabs` > `sections` > `fields` with `key`, `label` and a readable `value` (`null` when empty). `certificates`, `items` and `history` have `rows` instead of `fields`.
 
 ### GET `/profile/form`
-For editing. `data.form.tabs` > `sections` > `fields`. Each field has `key`, `label`, `type` (`text`, `email`, `number`, `date`, `textarea`, `select`, `tags`, `file`), `required`, `editable`, `sensitive`, `options`, its saved `value`, and `name`: the input name to send it back with, e.g. `bankDetails[account_number]`.
+For editing. `data.form.tabs` > `sections` > `fields`. Each field has `key`, `label`, `type` (`text`, `email`, `number`, `date`, `textarea`, `select`, `tags`, `file`), `required`, `editable`, `sensitive`, `options`, its saved `value`, and `name`: the input name to send it back with, e.g. `bankDetails[account_number]`. *Project*, *Supervisor* and *Approved by* are selects read live from the panel (active sites; active users without master admins): show the option's `label`, send its `value` (the id).
 
 | Tab | Sections |
 |---|---|
@@ -92,7 +92,7 @@ For editing. `data.form.tabs` > `sections` > `fields`. Each field has `key`, `la
 | `officeUse` | `office`, `eligibility`, `licenses`, `offer` |
 | `toolsPpe` | `items` (list) |
 
-- `editable: false` (employee ID, role, crew, work eligibility status): show it, the office changes it.
+- `editable: false` (employee ID, role, crew, work eligibility status, and whatever is set to *View only* in the settings): show it, the office changes it.
 - `sensitive: true` (institution, transit and account number, SIN): the value is masked, e.g. `•••• 4821`.
 - A `file` value is `{ "url", "extension" }`. Open the `url` with the same Bearer token.
 

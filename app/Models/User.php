@@ -43,7 +43,7 @@ class User extends Authenticatable
         'forms' => ['label' => 'Forms', 'actions' => ['view' => 'View', 'fill' => 'Fill in', 'submissions' => 'See submissions', 'create' => 'Build', 'edit' => 'Edit', 'delete' => 'Delete']],
         'reports' => ['label' => 'Reports', 'actions' => ['view' => 'View', 'fill' => 'Fill & run', 'submissions' => 'See submissions', 'create' => 'Build', 'edit' => 'Edit', 'delete' => 'Delete']],
         'roles' => ['label' => 'Roles', 'actions' => ['view' => 'View', 'create' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
-        'settings' => ['label' => 'Settings', 'actions' => ['company' => 'Company details', 'smtp' => 'Email (SMTP)', 'maintenance' => 'Maintenance commands', 'hr' => 'HR documents (policies, tax forms)']],
+        'settings' => ['label' => 'Settings', 'actions' => ['company' => 'Company details', 'smtp' => 'Email (SMTP)', 'maintenance' => 'Maintenance commands', 'hr' => 'HR documents (policies, tax forms)', 'profile_api' => 'Profile API (what the app shows)']],
     ];
 
     /**

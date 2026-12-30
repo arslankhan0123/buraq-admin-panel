@@ -183,7 +183,7 @@ class EmployeeProfileSections
                     'project_site_id' => ['Project', 'select', ['nullable', 'integer'], ['source' => 'sites']],
                     'equipment_authorization' => ['Equipment authorization', 'select', $text(80), $open(['None', 'Scissor lift only', 'Boom lift', 'Forklift', 'Skid steer', 'Excavator', 'All equipment'])],
                     'site_orientation' => ['Site orientation', 'select', $pick($orientation), ['options' => $list($orientation)]],
-                    'approved_by' => ['Approved by', 'text', $text()],
+                    'approved_by' => ['Approved by', 'select', ['nullable'], ['source' => 'users']],
                 ],
             ],
 
@@ -312,7 +312,12 @@ class EmployeeProfileSections
             return implode(', ', $value);
         }
 
-        return (string) match ($field[3]['source'] ?? null) {
+        $source = $field[3]['source'] ?? null;
+        if ($source && ! ctype_digit((string) $value)) {
+            return (string) $value; // a name typed in before the field became a list
+        }
+
+        return (string) match ($source) {
             'sites' => Site::find($value)?->name ?? '#'.$value,
             'users' => User::find($value)?->name ?? '#'.$value,
             default => $field[3]['options'][$value] ?? $value,

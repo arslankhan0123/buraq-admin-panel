@@ -19,7 +19,7 @@ There is **no register route** — an admin (or a user allowed to add users) cre
 
 ## Employee profile
 
-**Users → the person icon** opens the profile in 8 tabs: Overview, Worker Info, Bank Details, Trades & Safety, Availability, Office Use, Tools & PPE and History. It needs the *Employee profile* permission; *Bank Details* and *Office Use* each need their own permission as well. Account number and SIN are stored encrypted and only shown masked. Bank changes stay *Pending verification* until somebody marks them verified. Employees fill in the same form in the app (`GET /api/profile/show` and `/form`, `POST /api/profile/update`). The tabs and fields are defined in `App\Support\EmployeeProfileSections`.
+**Users → the person icon** opens the profile in 8 tabs: Overview, Worker Info, Bank Details, Trades & Safety, Availability, Office Use, Tools & PPE and History. It needs the *Employee profile* permission; *Bank Details* and *Office Use* each need their own permission as well. Account number and SIN are stored encrypted and only shown masked. Bank changes stay *Pending verification* until somebody marks them verified. Employees fill in the same form in the app (`GET /api/profile/show` and `/form`, `POST /api/profile/update`). **Settings → Profile API** sets per tab, section and field whether the app shows it and whether the employee may change it. The tabs and fields are defined in `App\Support\EmployeeProfileSections`.
 
 ## Dynamic forms and reports
 

@@ -68,11 +68,19 @@ class EmployeeProfile extends Model
         };
     }
 
-    /** Share (0-100) of the key details that are filled in. */
-    public function completion(): int
+    /**
+     * Share (0-100) of the key details that are filled in.
+     *
+     * @param  list<string>  $except  fields that do not count (the ones the app does not show)
+     */
+    public function completion(array $except = []): int
     {
         $keys = ['first_name', 'last_name', 'phone', 'city', 'province', 'preferred_language', 'transportation', 'emergency_contact_name', 'emergency_contact_phone',
             'payment_method', 'bank_name', 'account_number', 'sin', 'primary_trade', 'trade_level', 'employment_type', 'job_position', 'start_date'];
+        $keys = array_diff($keys, $except);
+        if (! $keys) {
+            return 100;
+        }
         $filled = collect($keys)->filter(fn ($k) => filled($this->{$k}))->count();
 
         return (int) round($filled / count($keys) * 100);

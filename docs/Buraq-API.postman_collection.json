@@ -382,8 +382,9 @@
                     },
                     {
                       "key": "tradesSafety[approved_by]",
-                      "value": "John Smith",
-                      "type": "text"
+                      "value": "2",
+                      "type": "text",
+                      "disabled": true
                     },
                     {
                       "key": "tradesSafety[project_site_id]",
